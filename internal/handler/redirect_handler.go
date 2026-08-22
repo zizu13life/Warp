@@ -2,6 +2,7 @@ package handler
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -51,6 +52,17 @@ func (h *RedirectHandler) Redirect(w http.ResponseWriter, r *http.Request) {
 		}
 		http.Error(w, "Internal server error", http.StatusInternalServerError)
 		return
+	}
+
+	// If link is password protected, check for 24h unlock cookie
+	if link.IsPasswordProtected {
+		cookieName := fmt.Sprintf("warp_unlock_%d", link.ID)
+		cookie, err := r.Cookie(cookieName)
+		if err != nil || cookie.Value != "unlocked" {
+			// Redirect user to frontend unlock challenge page
+			http.Redirect(w, r, fmt.Sprintf("/unlock/%s", code), http.StatusFound)
+			return
+		}
 	}
 
 	// Non-blocking async click dispatch: 0ms overhead on redirect response!

@@ -3,6 +3,7 @@ package handler
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 
@@ -26,6 +27,7 @@ func (h *LinkHandler) RegisterRoutes(r chi.Router) {
 		r.Get("/{id}", h.GetLink)
 		r.Patch("/{id}", h.UpdateLink)
 		r.Delete("/{id}", h.DeleteLink)
+		r.Post("/unlock/{code}", h.UnlockLink)
 	})
 }
 
@@ -52,6 +54,54 @@ func (h *LinkHandler) CreateLink(w http.ResponseWriter, r *http.Request) {
 	}
 
 	respondJSON(w, http.StatusCreated, link)
+}
+
+// UnlockLink verifies password for a protected link and sets 24h unlock cookie.
+func (h *LinkHandler) UnlockLink(w http.ResponseWriter, r *http.Request) {
+	code := chi.URLParam(r, "code")
+	var req domain.UnlockLinkRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		respondJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid request format"})
+		return
+	}
+
+	link, err := h.shortener.ResolveLink(r.Context(), nil, code)
+	if err != nil {
+		if errors.Is(err, domain.ErrLinkNotFound) {
+			respondJSON(w, http.StatusNotFound, map[string]string{"error": "Link not found"})
+			return
+		}
+		if errors.Is(err, domain.ErrLinkExpired) {
+			respondJSON(w, http.StatusGone, map[string]string{"error": "Link has expired"})
+			return
+		}
+		respondJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+
+	if !link.IsPasswordProtected || link.PasswordHash == nil {
+		respondJSON(w, http.StatusOK, map[string]string{"destination_url": link.OriginalURL})
+		return
+	}
+
+	if !h.shortener.VerifyPassword(*link.PasswordHash, req.Password) {
+		respondJSON(w, http.StatusUnauthorized, map[string]string{"error": "Incorrect password"})
+		return
+	}
+
+	// Set unlock cookie for 24 hours
+	http.SetCookie(w, &http.Cookie{
+		Name:     fmt.Sprintf("warp_unlock_%d", link.ID),
+		Value:    "unlocked",
+		Path:     "/",
+		MaxAge:   86400,
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+	})
+
+	respondJSON(w, http.StatusOK, map[string]string{
+		"destination_url": link.OriginalURL,
+	})
 }
 
 // ListLinks returns paginated links.
