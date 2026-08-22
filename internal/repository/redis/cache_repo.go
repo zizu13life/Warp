@@ -12,15 +12,16 @@ import (
 )
 
 type CachedLink struct {
-	ID                  int64      `json:"id"`
-	DomainID            *int64     `json:"domain_id,omitempty"`
-	ShortCode           string     `json:"short_code"`
-	OriginalURL         string     `json:"original_url"`
-	IsActive            bool       `json:"is_active"`
-	IsPasswordProtected bool       `json:"is_password_protected,omitempty"`
-	ExpiredURL          *string    `json:"expired_url,omitempty"`
-	ExpiresAt           *time.Time `json:"expires_at,omitempty"`
-	IsNotFound          bool       `json:"is_not_found,omitempty"` // Negative cache indicator
+	ID                  int64                 `json:"id"`
+	DomainID            *int64                `json:"domain_id,omitempty"`
+	ShortCode           string                `json:"short_code"`
+	OriginalURL         string                `json:"original_url"`
+	IsActive            bool                  `json:"is_active"`
+	IsPasswordProtected bool                  `json:"is_password_protected,omitempty"`
+	ExpiredURL          *string               `json:"expired_url,omitempty"`
+	TargetingRules      []domain.TargetingRule `json:"targeting_rules,omitempty"`
+	ExpiresAt           *time.Time            `json:"expires_at,omitempty"`
+	IsNotFound          bool                  `json:"is_not_found,omitempty"` // Negative cache indicator
 }
 
 type CacheRepository struct {
@@ -69,7 +70,7 @@ func (r *CacheRepository) GetLink(ctx context.Context, domainID *int64, shortCod
 	return &cached, nil
 }
 
-// SetLink caches an active link in Redis with TTL.
+// SetLink caches an active link in Redis with TTL, including targeting rules.
 func (r *CacheRepository) SetLink(ctx context.Context, domainID *int64, link *domain.Link) error {
 	if r.client == nil {
 		return nil
@@ -83,6 +84,7 @@ func (r *CacheRepository) SetLink(ctx context.Context, domainID *int64, link *do
 		IsActive:            link.IsActive,
 		IsPasswordProtected: link.IsPasswordProtected,
 		ExpiredURL:          link.ExpiredURL,
+		TargetingRules:      link.TargetingRules,
 		ExpiresAt:           link.ExpiresAt,
 		IsNotFound:          false,
 	}
