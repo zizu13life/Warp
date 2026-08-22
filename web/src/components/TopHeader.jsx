@@ -1,6 +1,5 @@
 import { useLocation } from 'react-router-dom';
 import { Search, ChevronRight } from 'lucide-react';
-import { WarpIcon } from './WarpLogo';
 
 const PAGE_NAMES = {
   '/':          'Links',
@@ -18,9 +17,8 @@ export default function TopHeader({ onOpenPalette }) {
     <header className="top-header">
       {/* Breadcrumb Path */}
       <div className="flex items-center gap-2 text-xs">
-        <span className="font-medium flex items-center gap-1.5" style={{ color: 'var(--color-foreground-muted)' }}>
-          <WarpIcon size={16} />
-          <span className="font-bold text-[13px]" style={{ color: 'var(--color-foreground)' }}>Warp</span>
+        <span className="font-medium" style={{ color: 'var(--color-foreground-muted)' }}>
+          Warp
         </span>
         <ChevronRight style={{ width: 12, height: 12, strokeWidth: 2, color: 'var(--color-foreground-faint)' }} />
         <span className="font-semibold" style={{ color: 'var(--color-foreground)' }}>
