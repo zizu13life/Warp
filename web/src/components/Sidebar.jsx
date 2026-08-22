@@ -1,6 +1,7 @@
-import { Link2, BarChart3, Globe, Settings, Zap, ExternalLink } from 'lucide-react';
+import { Link2, BarChart3, Globe, Settings, ExternalLink } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import { cn } from '../lib/utils';
+import WarpLogo from './WarpLogo';
 
 const navItems = [
   { to: '/', label: 'Links', icon: Link2, shortcut: 'L' },
@@ -14,23 +15,12 @@ export default function Sidebar() {
     <aside className="sidebar">
       {/* Brand Header */}
       <div
-        className="px-4 py-3.5 flex items-center gap-2.5 border-b"
-        style={{ borderColor: 'var(--color-border)', height: '48px' }}
+        className="px-4 py-3 flex items-center justify-between border-b select-none"
+        style={{ borderColor: 'var(--color-border)', height: '52px' }}
       >
-        <div
-          className="w-6 h-6 rounded-md flex items-center justify-center shrink-0"
-          style={{
-            background: 'linear-gradient(135deg, #6366f1, #8b5cf6)',
-            boxShadow: '0 0 12px rgba(99, 102, 241, 0.45)',
-          }}
-        >
-          <Zap style={{ width: 13, height: 13, color: '#fff', strokeWidth: 2.25 }} />
-        </div>
-        <div className="min-w-0">
-          <div className="font-bold text-sm tracking-wider" style={{ color: 'var(--color-foreground)' }}>
-            Warp
-          </div>
-        </div>
+        <NavLink to="/" className="flex items-center gap-2.5 transition-transform hover:scale-[1.02]">
+          <WarpLogo size={28} showBadge={true} />
+        </NavLink>
       </div>
 
       {/* Nav Items with Keyboard Hint Tags */}
