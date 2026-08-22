@@ -1,0 +1,30 @@
+import axios from 'axios';
+
+const api = axios.create({
+  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:8080',
+  headers: { 'Content-Type': 'application/json' },
+});
+
+// ─── Links ────────────────────────────────────────────────────────────────────
+export const createLink   = (data)        => api.post('/api/v1/links', data).then(r => r.data);
+export const listLinks    = (page = 1)    => api.get('/api/v1/links', { params: { page, limit: 20 } }).then(r => r.data);
+export const getLink      = (id)          => api.get(`/api/v1/links/${id}`).then(r => r.data);
+export const updateLink   = (id, data)    => api.patch(`/api/v1/links/${id}`, data).then(r => r.data);
+export const deleteLink   = (id)          => api.delete(`/api/v1/links/${id}`);
+
+// ─── Analytics ────────────────────────────────────────────────────────────────
+export const getLinkAnalytics = (id, period = 7) =>
+  api.get(`/api/v1/links/${id}/analytics`, { params: { period } }).then(r => r.data);
+
+// ─── QR Code ──────────────────────────────────────────────────────────────────
+export const getQRCodeUrl = (id, size = 256) =>
+  `${api.defaults.baseURL}/api/v1/links/${id}/qr?size=${size}`;
+
+// ─── Domains ──────────────────────────────────────────────────────────────────
+export const listDomains   = ()      => api.get('/api/v1/domains').then(r => r.data);
+export const createDomain  = (data)  => api.post('/api/v1/domains', data).then(r => r.data);
+export const verifyDomain  = (id)    => api.post(`/api/v1/domains/${id}/verify`).then(r => r.data);
+export const deleteDomain  = (id)    => api.delete(`/api/v1/domains/${id}`);
+
+// ─── Health ───────────────────────────────────────────────────────────────────
+export const getHealth = () => api.get('/healthz').then(r => r.data);
