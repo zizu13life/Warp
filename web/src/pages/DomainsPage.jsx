@@ -179,11 +179,18 @@ export default function DomainsPage() {
           ))
         : domains.length === 0
           ? (
-            <div className="rounded-2xl flex flex-col items-center justify-center py-20 text-center"
-              style={{ border: '1px dashed var(--color-border)' }}>
-              <Globe className="w-10 h-10 mb-3" style={{ color: 'var(--color-primary)', opacity: 0.5 }} />
+            <div
+              className="rounded-2xl flex flex-col items-center justify-center py-20 text-center"
+              style={{ border: '1px dashed var(--color-border)' }}
+            >
+              <div
+                className="w-11 h-11 rounded-xl flex items-center justify-center mb-4"
+                style={{ background: 'var(--color-primary-muted)', color: 'var(--color-primary)' }}
+              >
+                <Globe style={{ width: 20, height: 20, strokeWidth: 1.75 }} />
+              </div>
               <div className="font-semibold mb-1" style={{ color: 'var(--color-foreground)' }}>No custom domains</div>
-              <div className="text-sm" style={{ color: 'var(--color-foreground-muted)' }}>
+              <div className="text-sm max-w-xs" style={{ color: 'var(--color-foreground-muted)' }}>
                 Add a domain above to start using branded short links.
               </div>
             </div>
