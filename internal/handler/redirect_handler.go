@@ -7,9 +7,10 @@ import (
 	"time"
 
 	"github.com/distributed-url-shortener/internal/domain"
+	"github.com/distributed-url-shortener/internal/middleware"
 	"github.com/distributed-url-shortener/internal/service"
 	"github.com/go-chi/chi/v5"
-	"github.com/go-chi/chi/v5/middleware"
+	chimid "github.com/go-chi/chi/v5/middleware"
 )
 
 type RedirectHandler struct {
@@ -28,7 +29,7 @@ func (h *RedirectHandler) RegisterRoutes(r chi.Router) {
 	r.Get("/{code}", h.Redirect)
 }
 
-// Redirect handles the public fast redirect path (Cache-First + Async Analytics).
+// Redirect handles the public fast redirect path (Cache-First + Async Analytics + Social Crawler Interception).
 func (h *RedirectHandler) Redirect(w http.ResponseWriter, r *http.Request) {
 	code := chi.URLParam(r, "code")
 	if code == "" || code == "favicon.ico" || code == "robots.txt" {
@@ -54,12 +55,19 @@ func (h *RedirectHandler) Redirect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Intercept Social Crawlers (Twitter, Slack, Facebook, Discord, etc.)
+	// Crawlers receive custom HTML with dynamic OpenGraph & Twitter Card tags
+	if middleware.IsSocialCrawler(r) {
+		fullShortURL := fmt.Sprintf("http://%s/%s", r.Host, code)
+		service.RenderOGCard(w, link, fullShortURL)
+		return
+	}
+
 	// If link is password protected, check for 24h unlock cookie
 	if link.IsPasswordProtected {
 		cookieName := fmt.Sprintf("warp_unlock_%d", link.ID)
 		cookie, err := r.Cookie(cookieName)
 		if err != nil || cookie.Value != "unlocked" {
-			// Redirect user to frontend unlock challenge page
 			http.Redirect(w, r, fmt.Sprintf("/unlock/%s", code), http.StatusFound)
 			return
 		}
@@ -70,7 +78,6 @@ func (h *RedirectHandler) Redirect(w http.ResponseWriter, r *http.Request) {
 	if matched := service.EvaluateTargetingRules(link.TargetingRules, r); matched != "" {
 		finalURL = matched
 	}
-
 
 	// Non-blocking async click dispatch: 0ms overhead on redirect response!
 	if h.analyticsWorker != nil {
@@ -92,6 +99,6 @@ func (h *RedirectHandler) Redirect(w http.ResponseWriter, r *http.Request) {
 
 	// Set Cache-Control and issue fast HTTP 302 Found redirect
 	w.Header().Set("Cache-Control", "private, max-age=90")
-	w.Header().Set("X-Request-Id", middleware.GetReqID(r.Context()))
+	w.Header().Set("X-Request-Id", chimid.GetReqID(r.Context()))
 	http.Redirect(w, r, finalURL, http.StatusFound)
 }

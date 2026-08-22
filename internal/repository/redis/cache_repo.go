@@ -20,6 +20,9 @@ type CachedLink struct {
 	IsPasswordProtected bool                  `json:"is_password_protected,omitempty"`
 	ExpiredURL          *string               `json:"expired_url,omitempty"`
 	TargetingRules      []domain.TargetingRule `json:"targeting_rules,omitempty"`
+	OGTitle             *string               `json:"og_title,omitempty"`
+	OGDescription       *string               `json:"og_description,omitempty"`
+	OGImage             *string               `json:"og_image,omitempty"`
 	ExpiresAt           *time.Time            `json:"expires_at,omitempty"`
 	IsNotFound          bool                  `json:"is_not_found,omitempty"` // Negative cache indicator
 }
@@ -47,7 +50,6 @@ func (r *CacheRepository) buildKey(domainID *int64, shortCode string) string {
 }
 
 // GetLink retrieves a cached link from Redis.
-// Returns (nil, nil) on a cache miss, or (nil, err) if Redis is unavailable.
 func (r *CacheRepository) GetLink(ctx context.Context, domainID *int64, shortCode string) (*CachedLink, error) {
 	if r.client == nil {
 		return nil, errors.New("redis client unavailable")
@@ -70,7 +72,7 @@ func (r *CacheRepository) GetLink(ctx context.Context, domainID *int64, shortCod
 	return &cached, nil
 }
 
-// SetLink caches an active link in Redis with TTL, including targeting rules.
+// SetLink caches an active link in Redis with TTL, including targeting rules and OG meta.
 func (r *CacheRepository) SetLink(ctx context.Context, domainID *int64, link *domain.Link) error {
 	if r.client == nil {
 		return nil
@@ -85,6 +87,9 @@ func (r *CacheRepository) SetLink(ctx context.Context, domainID *int64, link *do
 		IsPasswordProtected: link.IsPasswordProtected,
 		ExpiredURL:          link.ExpiredURL,
 		TargetingRules:      link.TargetingRules,
+		OGTitle:             link.OGTitle,
+		OGDescription:       link.OGDescription,
+		OGImage:             link.OGImage,
 		ExpiresAt:           link.ExpiresAt,
 		IsNotFound:          false,
 	}
@@ -98,7 +103,7 @@ func (r *CacheRepository) SetLink(ctx context.Context, domainID *int64, link *do
 	if link.ExpiresAt != nil {
 		remaining := time.Until(*link.ExpiresAt)
 		if remaining <= 0 && (link.ExpiredURL == nil || *link.ExpiredURL == "") {
-			return nil // Already expired without fallback, do not cache
+			return nil
 		}
 		if remaining > 0 && remaining < ttl {
 			ttl = remaining

@@ -29,12 +29,9 @@ func (s *RedirectService) ResolveRedirect(ctx context.Context, domainID *int64, 
 	if s.cacheRepo != nil {
 		cached, err := s.cacheRepo.GetLink(ctx, domainID, shortCode)
 		if err != nil {
-			// Redis error / timeout: log warning and seamlessly degrade to DB fallback
 			log.Printf("Redis cache read error for [%s]: %v (degrading to PostgreSQL fallback)", shortCode, err)
 		} else if cached != nil {
-			// Cache Hit
 			if cached.IsNotFound {
-				// Negative cache hit
 				return nil, domain.ErrLinkNotFound
 			}
 
@@ -63,6 +60,10 @@ func (s *RedirectService) ResolveRedirect(ctx context.Context, domainID *int64, 
 				IsActive:            cached.IsActive,
 				IsPasswordProtected: cached.IsPasswordProtected,
 				ExpiredURL:          cached.ExpiredURL,
+				TargetingRules:      cached.TargetingRules,
+				OGTitle:             cached.OGTitle,
+				OGDescription:       cached.OGDescription,
+				OGImage:             cached.OGImage,
 				ExpiresAt:           cached.ExpiresAt,
 			}, nil
 		}
@@ -72,7 +73,6 @@ func (s *RedirectService) ResolveRedirect(ctx context.Context, domainID *int64, 
 	link, err := s.linkRepo.GetByCode(ctx, domainID, shortCode)
 	if err != nil {
 		if errors.Is(err, domain.ErrLinkNotFound) {
-			// Asynchronously populate negative cache to protect DB against future 404 penetration
 			if s.cacheRepo != nil {
 				go func() {
 					negCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)

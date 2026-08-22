@@ -40,15 +40,53 @@ func scanRules(data []byte) []domain.TargetingRule {
 	return rules
 }
 
+const selectCols = `
+	id, domain_id, short_code, original_url, title, is_active,
+	is_password_protected, password_hash, expired_url,
+	targeting_rules, og_title, og_description, og_image,
+	clicks_count, expires_at, created_at, updated_at
+`
+
+// scanLink scans a full link row including targeting_rules and OG metadata.
+func scanLink(row pgx.Row) (*domain.Link, error) {
+	var link domain.Link
+	var rulesJSON []byte
+	err := row.Scan(
+		&link.ID,
+		&link.DomainID,
+		&link.ShortCode,
+		&link.OriginalURL,
+		&link.Title,
+		&link.IsActive,
+		&link.IsPasswordProtected,
+		&link.PasswordHash,
+		&link.ExpiredURL,
+		&rulesJSON,
+		&link.OGTitle,
+		&link.OGDescription,
+		&link.OGImage,
+		&link.ClicksCount,
+		&link.ExpiresAt,
+		&link.CreatedAt,
+		&link.UpdatedAt,
+	)
+	if err != nil {
+		return nil, err
+	}
+	link.TargetingRules = scanRules(rulesJSON)
+	return &link, nil
+}
+
 // Create inserts a new short link into the database.
 func (r *LinkRepository) Create(ctx context.Context, link *domain.Link) error {
 	query := `
 		INSERT INTO links (
 			domain_id, short_code, original_url, title, is_active,
 			is_password_protected, password_hash, expired_url,
-			targeting_rules, expires_at, created_at, updated_at
+			targeting_rules, og_title, og_description, og_image,
+			expires_at, created_at, updated_at
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW(), NOW())
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, NOW(), NOW())
 		RETURNING id, clicks_count, created_at, updated_at
 	`
 
@@ -64,6 +102,9 @@ func (r *LinkRepository) Create(ctx context.Context, link *domain.Link) error {
 		link.PasswordHash,
 		link.ExpiredURL,
 		marshalRules(link.TargetingRules),
+		link.OGTitle,
+		link.OGDescription,
+		link.OGImage,
 		link.ExpiresAt,
 	).Scan(&link.ID, &link.ClicksCount, &link.CreatedAt, &link.UpdatedAt)
 
@@ -77,39 +118,6 @@ func (r *LinkRepository) Create(ctx context.Context, link *domain.Link) error {
 
 	return nil
 }
-
-// scanLink scans a full link row including targeting_rules.
-func scanLink(row pgx.Row) (*domain.Link, error) {
-	var link domain.Link
-	var rulesJSON []byte
-	err := row.Scan(
-		&link.ID,
-		&link.DomainID,
-		&link.ShortCode,
-		&link.OriginalURL,
-		&link.Title,
-		&link.IsActive,
-		&link.IsPasswordProtected,
-		&link.PasswordHash,
-		&link.ExpiredURL,
-		&rulesJSON,
-		&link.ClicksCount,
-		&link.ExpiresAt,
-		&link.CreatedAt,
-		&link.UpdatedAt,
-	)
-	if err != nil {
-		return nil, err
-	}
-	link.TargetingRules = scanRules(rulesJSON)
-	return &link, nil
-}
-
-const selectCols = `
-	id, domain_id, short_code, original_url, title, is_active,
-	is_password_protected, password_hash, expired_url,
-	targeting_rules, clicks_count, expires_at, created_at, updated_at
-`
 
 // GetByCode fetches a short link by domain ID and short code.
 func (r *LinkRepository) GetByCode(ctx context.Context, domainID *int64, shortCode string) (*domain.Link, error) {
@@ -166,18 +174,11 @@ func (r *LinkRepository) List(ctx context.Context, domainID *int64, offset, limi
 
 	links := make([]*domain.Link, 0)
 	for rows.Next() {
-		var link domain.Link
-		var rulesJSON []byte
-		if err := rows.Scan(
-			&link.ID, &link.DomainID, &link.ShortCode, &link.OriginalURL,
-			&link.Title, &link.IsActive, &link.IsPasswordProtected,
-			&link.PasswordHash, &link.ExpiredURL, &rulesJSON,
-			&link.ClicksCount, &link.ExpiresAt, &link.CreatedAt, &link.UpdatedAt,
-		); err != nil {
+		link, err := scanLink(rows)
+		if err != nil {
 			return nil, 0, err
 		}
-		link.TargetingRules = scanRules(rulesJSON)
-		links = append(links, &link)
+		links = append(links, link)
 	}
 
 	return links, totalCount, nil
@@ -212,6 +213,18 @@ func (r *LinkRepository) Update(ctx context.Context, id int64, req *domain.Updat
 	if req.TargetingRules != nil {
 		updates = append(updates, fmt.Sprintf("targeting_rules = $%d", argIdx))
 		args = append(args, marshalRules(req.TargetingRules)); argIdx++
+	}
+	if req.OGTitle != nil {
+		updates = append(updates, fmt.Sprintf("og_title = $%d", argIdx))
+		args = append(args, *req.OGTitle); argIdx++
+	}
+	if req.OGDescription != nil {
+		updates = append(updates, fmt.Sprintf("og_description = $%d", argIdx))
+		args = append(args, *req.OGDescription); argIdx++
+	}
+	if req.OGImage != nil {
+		updates = append(updates, fmt.Sprintf("og_image = $%d", argIdx))
+		args = append(args, *req.OGImage); argIdx++
 	}
 	if passwordHash != nil {
 		if *passwordHash == "" {
