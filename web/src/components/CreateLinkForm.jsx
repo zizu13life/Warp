@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createLink } from '../lib/api';
-import { ArrowRight, Link2, ChevronDown, ChevronUp, Loader2, QrCode, Copy, Check, ExternalLink } from 'lucide-react';
+import { ArrowRight, Link2, ChevronDown, ChevronUp, Loader2, QrCode, Copy, Check, ExternalLink, Lock } from 'lucide-react';
 import { cn } from '../lib/utils';
 
 export default function CreateLinkForm({ domains = [] }) {
@@ -9,6 +9,8 @@ export default function CreateLinkForm({ domains = [] }) {
   const [url, setUrl]               = useState('');
   const [slug, setSlug]             = useState('');
   const [domainId, setDomainId]     = useState('');
+  const [password, setPassword]     = useState('');
+  const [expiredUrl, setExpiredUrl] = useState('');
   const [expiresAt, setExpiresAt]   = useState('');
   const [title, setTitle]           = useState('');
   const [showAdvanced, setShow]     = useState(false);
@@ -33,10 +35,12 @@ export default function CreateLinkForm({ domains = [] }) {
     if (!url.trim()) return;
     setResult(null);
     const payload = { original_url: url.trim() };
-    if (slug)      payload.custom_slug = slug.trim();
-    if (domainId)  payload.domain_id = parseInt(domainId);
-    if (expiresAt) payload.expires_at = new Date(expiresAt).toISOString();
-    if (title)     payload.title = title.trim();
+    if (slug)        payload.custom_slug = slug.trim();
+    if (domainId)    payload.domain_id = parseInt(domainId);
+    if (password)    payload.password = password;
+    if (expiredUrl)  payload.expired_url = expiredUrl.trim();
+    if (expiresAt)   payload.expires_at = new Date(expiresAt).toISOString();
+    if (title)       payload.title = title.trim();
     mutation.mutate(payload);
   };
 
@@ -67,7 +71,7 @@ export default function CreateLinkForm({ domains = [] }) {
             Shorten a Link
           </h2>
           <p className="text-xs mt-0.5" style={{ color: 'var(--color-foreground-muted)' }}>
-            Sub-5ms edge redirects, automated QR codes, and privacy-preserving attribution.
+            Sub-5ms edge redirects, password protection, automated QR codes, and privacy attribution.
           </p>
         </div>
 
@@ -187,6 +191,36 @@ export default function CreateLinkForm({ domains = [] }) {
                   ))}
                 </select>
               </div>
+
+              {/* Password Protection */}
+              <div>
+                <label className="block text-xs font-medium mb-1 flex items-center gap-1" style={{ color: 'var(--color-foreground-muted)' }}>
+                  <Lock style={{ width: 11, height: 11, strokeWidth: 1.75 }} />
+                  <span>Password Protection (optional)</span>
+                </label>
+                <input
+                  type="password"
+                  className="input text-xs"
+                  placeholder="Secret access passcode"
+                  value={password}
+                  onChange={e => setPassword(e.target.value)}
+                />
+              </div>
+
+              {/* Custom Expired Fallback URL */}
+              <div>
+                <label className="block text-xs font-medium mb-1" style={{ color: 'var(--color-foreground-muted)' }}>
+                  Custom Expired Fallback URL (optional)
+                </label>
+                <input
+                  type="url"
+                  className="input font-mono text-xs"
+                  placeholder="https://mysite.com/offer-ended"
+                  value={expiredUrl}
+                  onChange={e => setExpiredUrl(e.target.value)}
+                />
+              </div>
+
               <div>
                 <label className="block text-xs font-medium mb-1" style={{ color: 'var(--color-foreground-muted)' }}>
                   Title / Tag (optional)
@@ -240,7 +274,7 @@ export default function CreateLinkForm({ domains = [] }) {
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                 <div className="space-y-0.5 min-w-0">
                   <div className="text-[11px] font-medium" style={{ color: 'var(--color-foreground-muted)' }}>
-                    Short link generated
+                    Short link generated {result.is_password_protected && '🔒 (Password Protected)'}
                   </div>
                   <div
                     className="font-mono font-semibold flex items-center gap-2"
