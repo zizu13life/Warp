@@ -5,7 +5,7 @@ import {
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend
 } from 'recharts';
 import { formatNumber } from '../lib/utils';
-import { Users, MousePointerClick, Globe, Monitor, TrendingUp } from 'lucide-react';
+import { Users, MousePointerClick, Globe, Monitor, TrendingUp, Target, Sparkles } from 'lucide-react';
 
 const COLORS = ['#6366f1', '#8b5cf6', '#ec4899', '#f59e0b', '#10b981', '#3b82f6', '#ef4444', '#14b8a6'];
 
@@ -52,7 +52,7 @@ function StatPill({ icon: Icon, label, value, color = '#6366f1' }) {
 }
 
 function BreakdownList({ title, data = [], labelKey, valueKey = 'clicks', total }) {
-  const maxVal = Math.max(...data.map(d => d[valueKey]), 1);
+  const maxVal = Math.max(...data.map(d => d[valueKey] || 0), 1);
   return (
     <div className="card p-5 space-y-4">
       <h3 className="text-sm font-semibold" style={{ color: 'var(--color-foreground)' }}>{title}</h3>
@@ -61,15 +61,16 @@ function BreakdownList({ title, data = [], labelKey, valueKey = 'clicks', total 
       ) : (
         <div className="space-y-2.5">
           {data.slice(0, 8).map((item, i) => {
-            const pct = total ? Math.round((item[valueKey] / total) * 100) : 0;
+            const count = item[valueKey] || 0;
+            const pct = total ? Math.round((count / total) * 100) : 0;
             return (
               <div key={i} className="space-y-1">
                 <div className="flex items-center justify-between text-xs">
                   <span style={{ color: 'var(--color-foreground)' }}>{item[labelKey] || 'Unknown'}</span>
-                  <span style={{ color: 'var(--color-foreground-muted)' }}>{formatNumber(item[valueKey])} ({pct}%)</span>
+                  <span style={{ color: 'var(--color-foreground-muted)' }}>{formatNumber(count)} ({pct}%)</span>
                 </div>
                 <div className="progress-bar">
-                  <div className="progress-fill" style={{ width: `${(item[valueKey] / maxVal) * 100}%`, background: COLORS[i % COLORS.length] }} />
+                  <div className="progress-fill" style={{ width: `${(count / maxVal) * 100}%`, background: COLORS[i % COLORS.length] }} />
                 </div>
               </div>
             );
@@ -99,33 +100,35 @@ function BarChartSkeleton() {
   );
 }
 
-function AreaChartSkeleton() {
+function DonutSkeleton() {
   return (
-    <div className="relative w-full h-24 rounded-lg bg-[var(--color-surface-raised)] border border-[var(--color-border-subtle)] overflow-hidden p-2 flex items-center justify-center">
-      <svg className="w-full h-full" viewBox="0 0 100 40" preserveAspectRatio="none">
-        <defs>
-          <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#6366f1" stopOpacity="0.35" />
-            <stop offset="100%" stopColor="#6366f1" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        <path d="M0,35 Q15,20 30,28 T60,15 T85,18 L100,8 L100,40 L0,40 Z" fill="url(#areaGrad)" />
-        <path d="M0,35 Q15,20 30,28 T60,15 T85,18 L100,8" fill="none" stroke="#6366f1" strokeWidth="1.75" strokeOpacity="0.8" />
-        <circle cx="60" cy="15" r="2.5" fill="#6366f1" />
-        <circle cx="100" cy="8" r="2.5" fill="#818cf8" />
+    <div className="relative w-full h-24 flex items-center justify-center rounded-lg bg-[var(--color-surface-raised)] border border-[var(--color-border-subtle)] overflow-hidden">
+      <svg className="w-20 h-20 -rotate-90" viewBox="0 0 36 36">
+        <circle cx="18" cy="18" r="14" fill="none" stroke="rgba(255, 255, 255, 0.06)" strokeWidth="4" />
+        <circle
+          cx="18" cy="18" r="14" fill="none"
+          stroke="rgba(99, 102, 241, 0.35)" strokeWidth="4"
+          strokeDasharray="60 100" strokeLinecap="round"
+        />
       </svg>
     </div>
   );
 }
 
-function DonutChartSkeleton() {
+function TimeseriesSkeleton() {
   return (
-    <div className="relative w-full h-24 rounded-lg bg-[var(--color-surface-raised)] border border-[var(--color-border-subtle)] overflow-hidden flex items-center justify-center p-2">
-      <svg className="w-16 h-16" viewBox="0 0 36 36">
-        <circle cx="18" cy="18" r="14" fill="none" stroke="rgba(255, 255, 255, 0.08)" strokeWidth="4" />
-        <circle cx="18" cy="18" r="14" fill="none" stroke="#6366f1" strokeWidth="4" strokeDasharray="55 45" strokeDashoffset="25" />
-        <circle cx="18" cy="18" r="14" fill="none" stroke="#8b5cf6" strokeWidth="4" strokeDasharray="25 75" strokeDashoffset="70" />
-        <circle cx="18" cy="18" r="14" fill="none" stroke="#10b981" strokeWidth="4" strokeDasharray="15 85" strokeDashoffset="95" />
+    <div className="relative w-full h-24 flex items-end rounded-lg bg-[var(--color-surface-raised)] border border-[var(--color-border-subtle)] p-2 overflow-hidden">
+      <svg className="w-full h-full" preserveAspectRatio="none" viewBox="0 0 100 40">
+        <path
+          d="M0 35 Q 20 20, 40 28 T 70 12 T 100 18 L 100 40 L 0 40 Z"
+          fill="rgba(99, 102, 241, 0.12)"
+        />
+        <path
+          d="M0 35 Q 20 20, 40 28 T 70 12 T 100 18"
+          fill="none"
+          stroke="rgba(99, 102, 241, 0.45)"
+          strokeWidth="2"
+        />
       </svg>
     </div>
   );
@@ -136,103 +139,74 @@ export default function AnalyticsPanel({ linkId, period = 7 }) {
     queryKey: ['analytics', linkId, period],
     queryFn: () => getLinkAnalytics(linkId, period),
     enabled: !!linkId,
-    staleTime: 30_000,
   });
 
   if (!linkId) {
     return (
       <div
-        className="rounded-2xl p-8 sm:p-10 flex flex-col items-center text-center animate-fadeIn"
+        className="rounded-2xl p-10 flex flex-col items-center justify-center text-center card max-w-4xl w-full"
         style={{
-          background: 'var(--color-surface)',
-          border: '1px dashed var(--color-border-strong)',
-          boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.04)',
+          background: 'radial-gradient(ellipse at top, rgba(99, 102, 241, 0.04) 0%, var(--color-surface) 70%)',
+          minHeight: '440px',
         }}
       >
         <div
-          className="w-10 h-10 rounded-xl flex items-center justify-center mb-3"
-          style={{ background: 'var(--color-primary-muted)', color: 'var(--color-primary)' }}
+          className="w-12 h-12 rounded-xl flex items-center justify-center mb-5"
+          style={{
+            background: 'var(--color-surface-raised)',
+            border: '1px solid var(--color-border-strong)',
+            boxShadow: '0 4px 12px rgba(0,0,0,0.2)',
+          }}
         >
-          <MousePointerClick style={{ width: 18, height: 18, strokeWidth: 1.75 }} />
+          <TrendingUp style={{ width: 22, height: 22, strokeWidth: 1.75, color: 'var(--color-primary)' }} />
         </div>
-        <div className="font-semibold text-base mb-1" style={{ color: 'var(--color-foreground)' }}>
-          Select a link to inspect analytics
-        </div>
-        <p className="text-xs mb-8 max-w-md" style={{ color: 'var(--color-foreground-muted)', lineHeight: 1.6 }}>
-          Warp captures non-blocking click events with privacy-conscious geolocation, referrer origin classification, and device attribution.
+
+        <h3 className="text-base font-bold tracking-tight mb-1" style={{ color: 'var(--color-foreground)' }}>
+          Select a link to view live analytics
+        </h3>
+        <p className="text-xs max-w-sm mb-8" style={{ color: 'var(--color-foreground-muted)' }}>
+          Detailed sub-second geographic distribution, UTM campaign attribution, referrers, and device telemetry.
         </p>
 
-        {/* Linear-style Chart Skeletons */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 w-full max-w-4xl text-left">
-          {/* Timeseries Preview */}
-          <div
-            className="rounded-xl p-3.5 space-y-2.5 transition-all"
-            style={{ background: 'var(--color-surface-raised)', border: '1px solid var(--color-border)' }}
-          >
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-medium" style={{ color: 'var(--color-foreground)' }}>Click Timeseries</span>
-              <TrendingUp style={{ width: 13, height: 13, strokeWidth: 1.75, color: 'var(--color-primary)' }} />
-            </div>
-            <AreaChartSkeleton />
-            <div className="text-[11px]" style={{ color: 'var(--color-foreground-muted)' }}>
-              Hourly & daily unique visitor curves
-            </div>
+        {/* Linear-style SVG Skeleton Chart Silhouettes */}
+        <div className="w-full max-w-2xl grid grid-cols-1 sm:grid-cols-3 gap-3.5 opacity-80 pointer-events-none">
+          <div className="space-y-1.5 text-left">
+            <div className="text-[11px] font-medium" style={{ color: 'var(--color-foreground-faint)' }}>Timeseries Spline</div>
+            <TimeseriesSkeleton />
           </div>
-
-          {/* Traffic Sources Preview */}
-          <div
-            className="rounded-xl p-3.5 space-y-2.5 transition-all"
-            style={{ background: 'var(--color-surface-raised)', border: '1px solid var(--color-border)' }}
-          >
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-medium" style={{ color: 'var(--color-foreground)' }}>Traffic Sources</span>
-              <Globe style={{ width: 13, height: 13, strokeWidth: 1.75, color: '#10b981' }} />
-            </div>
+          <div className="space-y-1.5 text-left">
+            <div className="text-[11px] font-medium" style={{ color: 'var(--color-foreground-faint)' }}>Traffic Sources</div>
             <BarChartSkeleton />
-            <div className="text-[11px]" style={{ color: 'var(--color-foreground-muted)' }}>
-              Top referrers, campaigns & platforms
-            </div>
           </div>
-
-          {/* Device Breakdown Preview */}
-          <div
-            className="rounded-xl p-3.5 space-y-2.5 transition-all"
-            style={{ background: 'var(--color-surface-raised)', border: '1px solid var(--color-border)' }}
-          >
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-medium" style={{ color: 'var(--color-foreground)' }}>Devices & Browsers</span>
-              <Monitor style={{ width: 13, height: 13, strokeWidth: 1.75, color: '#f59e0b' }} />
-            </div>
-            <DonutChartSkeleton />
-            <div className="text-[11px]" style={{ color: 'var(--color-foreground-muted)' }}>
-              Mobile, desktop, OS & browser stats
-            </div>
+          <div className="space-y-1.5 text-left">
+            <div className="text-[11px] font-medium" style={{ color: 'var(--color-foreground-faint)' }}>Device Breakdown</div>
+            <DonutSkeleton />
           </div>
         </div>
       </div>
     );
   }
 
-  if (isLoading) return (
-    <div className="grid grid-cols-2 gap-4">
-      {Array.from({ length: 6 }).map((_, i) => (
-        <div key={i} className="h-32 rounded-xl skeleton-shimmer" />
-      ))}
-    </div>
-  );
+  if (isLoading) {
+    return (
+      <div className="space-y-6">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {[...Array(4)].map((_, i) => (
+            <div key={i} className="stat-card h-20 animate-pulse bg-[var(--color-surface-raised)]" />
+          ))}
+        </div>
+        <div className="card p-5 h-64 animate-pulse bg-[var(--color-surface-raised)]" />
+      </div>
+    );
+  }
 
-  if (isError) return (
-    <div
-      className="rounded-xl p-6 text-sm text-center"
-      style={{
-        background: 'rgba(239, 68, 68, 0.08)',
-        border: '1px solid rgba(239, 68, 68, 0.2)',
-        color: 'var(--color-danger)',
-      }}
-    >
-      Failed to load analytics for this link.
-    </div>
-  );
+  if (isError || !data) {
+    return (
+      <div className="card p-8 text-center text-xs" style={{ color: 'var(--color-danger)' }}>
+        Failed to load analytics data for link #{linkId}
+      </div>
+    );
+  }
 
   const deviceData = (data.devices || []).map(d => ({ name: d.device || 'Unknown', value: d.clicks }));
 
@@ -272,6 +246,21 @@ export default function AnalyticsPanel({ linkId, period = 7 }) {
             <Area type="monotone" dataKey="unique" name="Unique" stroke="#8b5cf6" fill="url(#uniqueGrad)" strokeWidth={2} dot={false} strokeDasharray="4 2" />
           </AreaChart>
         </ResponsiveContainer>
+      </div>
+
+      {/* UTM Campaigns Section */}
+      <div className="space-y-3">
+        <div className="flex items-center gap-1.5">
+          <Target style={{ width: 14, height: 14, strokeWidth: 1.75, color: 'var(--color-primary)' }} />
+          <h3 className="text-sm font-semibold" style={{ color: 'var(--color-foreground)' }}>
+            Campaign Attribution (UTM Parameters)
+          </h3>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <BreakdownList title="Top Campaigns (utm_campaign)" data={data.campaigns || []} labelKey="name" total={data.total_clicks} />
+          <BreakdownList title="Top Sources (utm_source)" data={data.sources || []} labelKey="name" total={data.total_clicks} />
+          <BreakdownList title="Top Mediums (utm_medium)" data={data.mediums || []} labelKey="name" total={data.total_clicks} />
+        </div>
       </div>
 
       {/* Breakdowns Row */}
