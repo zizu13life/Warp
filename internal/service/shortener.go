@@ -111,12 +111,13 @@ func (s *ShortenerService) CreateLink(ctx context.Context, req *domain.CreateLin
 	}
 
 	link := &domain.Link{
-		DomainID:    req.DomainID,
-		OriginalURL: req.OriginalURL,
-		Title:       req.Title,
-		IsActive:    true,
-		ExpiredURL:  req.ExpiredURL,
-		ExpiresAt:   req.ExpiresAt,
+		DomainID:       req.DomainID,
+		OriginalURL:    req.OriginalURL,
+		Title:          req.Title,
+		IsActive:       true,
+		ExpiredURL:     req.ExpiredURL,
+		TargetingRules: req.TargetingRules,
+		ExpiresAt:      req.ExpiresAt,
 	}
 
 	if req.Password != nil && strings.TrimSpace(*req.Password) != "" {

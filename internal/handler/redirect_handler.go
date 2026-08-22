@@ -65,6 +65,13 @@ func (h *RedirectHandler) Redirect(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// Evaluate geo/device targeting rules — O(n) where n is small rule count
+	finalURL := link.OriginalURL
+	if matched := service.EvaluateTargetingRules(link.TargetingRules, r); matched != "" {
+		finalURL = matched
+	}
+
+
 	// Non-blocking async click dispatch: 0ms overhead on redirect response!
 	if h.analyticsWorker != nil {
 		ip := r.RemoteAddr
@@ -86,5 +93,5 @@ func (h *RedirectHandler) Redirect(w http.ResponseWriter, r *http.Request) {
 	// Set Cache-Control and issue fast HTTP 302 Found redirect
 	w.Header().Set("Cache-Control", "private, max-age=90")
 	w.Header().Set("X-Request-Id", middleware.GetReqID(r.Context()))
-	http.Redirect(w, r, link.OriginalURL, http.StatusFound)
+	http.Redirect(w, r, finalURL, http.StatusFound)
 }
