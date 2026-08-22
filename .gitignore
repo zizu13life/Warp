@@ -1,0 +1,35 @@
+# Binaries and build artifacts
+/bin/
+/dist/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Test and coverage artifacts
+*.test
+*.out
+coverage.html
+
+# Environment configuration
+.env
+.env.local
+.env.*.local
+
+# Dependency directories
+/node_modules/
+/web/node_modules/
+/web/dist/
+
+# IDE and OS files
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Logs and databases
+*.log
+data/
