@@ -17,6 +17,7 @@ var (
 	ErrDomainAlreadyExists = errors.New("domain already registered")
 	ErrInvalidPassword     = errors.New("invalid password")
 	ErrPasswordRequired    = errors.New("link is password protected")
+	ErrBulkLimitExceeded   = errors.New("maximum 100 links can be created in a single bulk request")
 )
 
 type Link struct {
@@ -31,6 +32,10 @@ type Link struct {
 	PasswordHash        *string         `json:"-"`
 	ExpiredURL          *string         `json:"expired_url,omitempty"`
 	TargetingRules      []TargetingRule `json:"targeting_rules,omitempty"`
+	OGTitle             *string         `json:"og_title,omitempty"`
+	OGDescription       *string         `json:"og_description,omitempty"`
+	OGImage             *string         `json:"og_image,omitempty"`
+	Tags                []string        `json:"tags,omitempty"`
 	ClicksCount         int64           `json:"clicks_count"`
 	ExpiresAt           *time.Time      `json:"expires_at,omitempty"`
 	CreatedAt           time.Time       `json:"created_at"`
@@ -45,6 +50,10 @@ type CreateLinkRequest struct {
 	Password       *string         `json:"password,omitempty"`
 	ExpiredURL     *string         `json:"expired_url,omitempty"`
 	TargetingRules []TargetingRule `json:"targeting_rules,omitempty"`
+	OGTitle        *string         `json:"og_title,omitempty"`
+	OGDescription  *string         `json:"og_description,omitempty"`
+	OGImage        *string         `json:"og_image,omitempty"`
+	Tags           []string        `json:"tags,omitempty"`
 	ExpiresAt      *time.Time      `json:"expires_at,omitempty"`
 }
 
@@ -55,9 +64,21 @@ type UpdateLinkRequest struct {
 	Password       *string         `json:"password,omitempty"`
 	ExpiredURL     *string         `json:"expired_url,omitempty"`
 	TargetingRules []TargetingRule `json:"targeting_rules,omitempty"`
+	OGTitle        *string         `json:"og_title,omitempty"`
+	OGDescription  *string         `json:"og_description,omitempty"`
+	OGImage        *string         `json:"og_image,omitempty"`
+	Tags           []string        `json:"tags,omitempty"`
 	ExpiresAt      *time.Time      `json:"expires_at,omitempty"`
 }
 
 type UnlockLinkRequest struct {
 	Password string `json:"password"`
+}
+
+type BulkCreateLinkRequest struct {
+	Links []CreateLinkRequest `json:"links"`
+}
+
+type BulkCreateLinkResponse struct {
+	Links []*Link `json:"links"`
 }

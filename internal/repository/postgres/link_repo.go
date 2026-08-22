@@ -21,7 +21,6 @@ func NewLinkRepository(pool *pgxpool.Pool) *LinkRepository {
 	return &LinkRepository{pool: pool}
 }
 
-// marshalRules encodes targeting rules to JSON for storage.
 func marshalRules(rules []domain.TargetingRule) []byte {
 	if len(rules) == 0 {
 		return []byte("[]")
@@ -30,7 +29,6 @@ func marshalRules(rules []domain.TargetingRule) []byte {
 	return b
 }
 
-// scanRules decodes JSON rules from the DB.
 func scanRules(data []byte) []domain.TargetingRule {
 	if len(data) == 0 {
 		return nil
@@ -43,11 +41,10 @@ func scanRules(data []byte) []domain.TargetingRule {
 const selectCols = `
 	id, domain_id, short_code, original_url, title, is_active,
 	is_password_protected, password_hash, expired_url,
-	targeting_rules, og_title, og_description, og_image,
+	targeting_rules, og_title, og_description, og_image, tags,
 	clicks_count, expires_at, created_at, updated_at
 `
 
-// scanLink scans a full link row including targeting_rules and OG metadata.
 func scanLink(row pgx.Row) (*domain.Link, error) {
 	var link domain.Link
 	var rulesJSON []byte
@@ -65,6 +62,7 @@ func scanLink(row pgx.Row) (*domain.Link, error) {
 		&link.OGTitle,
 		&link.OGDescription,
 		&link.OGImage,
+		&link.Tags,
 		&link.ClicksCount,
 		&link.ExpiresAt,
 		&link.CreatedAt,
@@ -79,14 +77,19 @@ func scanLink(row pgx.Row) (*domain.Link, error) {
 
 // Create inserts a new short link into the database.
 func (r *LinkRepository) Create(ctx context.Context, link *domain.Link) error {
+	tags := link.Tags
+	if tags == nil {
+		tags = []string{}
+	}
+
 	query := `
 		INSERT INTO links (
 			domain_id, short_code, original_url, title, is_active,
 			is_password_protected, password_hash, expired_url,
-			targeting_rules, og_title, og_description, og_image,
+			targeting_rules, og_title, og_description, og_image, tags,
 			expires_at, created_at, updated_at
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, NOW(), NOW())
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, NOW(), NOW())
 		RETURNING id, clicks_count, created_at, updated_at
 	`
 
@@ -105,6 +108,7 @@ func (r *LinkRepository) Create(ctx context.Context, link *domain.Link) error {
 		link.OGTitle,
 		link.OGDescription,
 		link.OGImage,
+		tags,
 		link.ExpiresAt,
 	).Scan(&link.ID, &link.ClicksCount, &link.CreatedAt, &link.UpdatedAt)
 
@@ -117,6 +121,68 @@ func (r *LinkRepository) Create(ctx context.Context, link *domain.Link) error {
 	}
 
 	return nil
+}
+
+// BulkCreate inserts multiple links atomically within a single PostgreSQL transaction.
+func (r *LinkRepository) BulkCreate(ctx context.Context, links []*domain.Link) error {
+	if len(links) == 0 {
+		return nil
+	}
+
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("failed to begin bulk insert transaction: %w", err)
+	}
+	defer func() {
+		_ = tx.Rollback(ctx)
+	}()
+
+	query := `
+		INSERT INTO links (
+			domain_id, short_code, original_url, title, is_active,
+			is_password_protected, password_hash, expired_url,
+			targeting_rules, og_title, og_description, og_image, tags,
+			expires_at, created_at, updated_at
+		)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, NOW(), NOW())
+		RETURNING id, clicks_count, created_at, updated_at
+	`
+
+	for _, link := range links {
+		tags := link.Tags
+		if tags == nil {
+			tags = []string{}
+		}
+
+		err := tx.QueryRow(
+			ctx,
+			query,
+			link.DomainID,
+			link.ShortCode,
+			link.OriginalURL,
+			link.Title,
+			link.IsActive,
+			link.IsPasswordProtected,
+			link.PasswordHash,
+			link.ExpiredURL,
+			marshalRules(link.TargetingRules),
+			link.OGTitle,
+			link.OGDescription,
+			link.OGImage,
+			tags,
+			link.ExpiresAt,
+		).Scan(&link.ID, &link.ClicksCount, &link.CreatedAt, &link.UpdatedAt)
+
+		if err != nil {
+			var pgErr *pgconn.PgError
+			if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+				return domain.ErrSlugAlreadyExists
+			}
+			return fmt.Errorf("failed to insert bulk link item [%s]: %w", link.ShortCode, err)
+		}
+	}
+
+	return tx.Commit(ctx)
 }
 
 // GetByCode fetches a short link by domain ID and short code.
@@ -155,18 +221,49 @@ func (r *LinkRepository) GetByID(ctx context.Context, id int64) (*domain.Link, e
 	return link, nil
 }
 
-// List fetches links with pagination.
+// List fetches links with pagination, optional tag filtering, and search.
 func (r *LinkRepository) List(ctx context.Context, domainID *int64, offset, limit int) ([]*domain.Link, int64, error) {
-	var totalCount int64
+	return r.ListWithFilter(ctx, domainID, "", "", offset, limit)
+}
+
+// ListWithFilter supports search query, tag filtering, and pagination.
+func (r *LinkRepository) ListWithFilter(ctx context.Context, domainID *int64, tag, search string, offset, limit int) ([]*domain.Link, int64, error) {
+	conditions := []string{"1=1"}
+	args := []interface{}{}
+	argIdx := 1
+
 	if domainID != nil {
-		_ = r.pool.QueryRow(ctx, `SELECT COUNT(*) FROM links WHERE domain_id = $1`, *domainID).Scan(&totalCount)
-	} else {
-		_ = r.pool.QueryRow(ctx, `SELECT COUNT(*) FROM links`).Scan(&totalCount)
+		conditions = append(conditions, fmt.Sprintf("domain_id = $%d", argIdx))
+		args = append(args, *domainID)
+		argIdx++
+	}
+	if tag != "" {
+		conditions = append(conditions, fmt.Sprintf("$%d = ANY(tags)", argIdx))
+		args = append(args, tag)
+		argIdx++
+	}
+	if search != "" {
+		conditions = append(conditions, fmt.Sprintf("(short_code ILIKE $%d OR original_url ILIKE $%d OR title ILIKE $%d)", argIdx, argIdx, argIdx))
+		args = append(args, "%"+search+"%")
+		argIdx++
 	}
 
-	rows, err := r.pool.Query(ctx,
-		`SELECT `+selectCols+` FROM links ORDER BY created_at DESC LIMIT $1 OFFSET $2`,
-		limit, offset)
+	whereClause := strings.Join(conditions, " AND ")
+
+	countQuery := fmt.Sprintf("SELECT COUNT(*) FROM links WHERE %s", whereClause)
+	var totalCount int64
+	_ = r.pool.QueryRow(ctx, countQuery, args...).Scan(&totalCount)
+
+	query := fmt.Sprintf(`
+		SELECT %s FROM links
+		WHERE %s
+		ORDER BY created_at DESC
+		LIMIT $%d OFFSET $%d
+	`, selectCols, whereClause, argIdx, argIdx+1)
+
+	args = append(args, limit, offset)
+
+	rows, err := r.pool.Query(ctx, query, args...)
 	if err != nil {
 		return nil, 0, fmt.Errorf("failed to list links: %w", err)
 	}
@@ -225,6 +322,10 @@ func (r *LinkRepository) Update(ctx context.Context, id int64, req *domain.Updat
 	if req.OGImage != nil {
 		updates = append(updates, fmt.Sprintf("og_image = $%d", argIdx))
 		args = append(args, *req.OGImage); argIdx++
+	}
+	if req.Tags != nil {
+		updates = append(updates, fmt.Sprintf("tags = $%d", argIdx))
+		args = append(args, req.Tags); argIdx++
 	}
 	if passwordHash != nil {
 		if *passwordHash == "" {
