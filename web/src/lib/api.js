@@ -7,13 +7,17 @@ const api = axios.create({
 });
 
 // ─── Links ────────────────────────────────────────────────────────────────────
-export const createLink   = (data)        => api.post('/api/v1/links', data).then(r => r.data);
-export const listLinks    = (page = 1)    => api.get('/api/v1/links', { params: { page, limit: 20 } }).then(r => r.data);
-export const getLink      = (id)          => api.get(`/api/v1/links/${id}`).then(r => r.data);
-export const updateLink   = (id, data)    => api.patch(`/api/v1/links/${id}`, data).then(r => r.data);
-export const deleteLink   = (id)          => api.delete(`/api/v1/links/${id}`);
-export const unlockLink   = (code, password) =>
+export const createLink       = (data) => api.post('/api/v1/links', data).then(r => r.data);
+export const bulkCreateLinks  = (links) => api.post('/api/v1/links/bulk', { links }).then(r => r.data);
+export const listLinks        = (page = 1, tag = '', search = '') =>
+  api.get('/api/v1/links', { params: { page, limit: 20, tag: tag || undefined, search: search || undefined } }).then(r => r.data);
+export const getLink          = (id) => api.get(`/api/v1/links/${id}`).then(r => r.data);
+export const updateLink       = (id, data) => api.patch(`/api/v1/links/${id}`, data).then(r => r.data);
+export const deleteLink       = (id) => api.delete(`/api/v1/links/${id}`);
+export const unlockLink       = (code, password) =>
   api.post(`/api/v1/links/unlock/${code}`, { password }).then(r => r.data);
+export const getExportCSVUrl  = (tag = '', search = '') =>
+  `${api.defaults.baseURL}/api/v1/links/export?tag=${encodeURIComponent(tag)}&search=${encodeURIComponent(search)}`;
 
 // ─── Analytics ────────────────────────────────────────────────────────────────
 export const getLinkAnalytics = (id, period = 7) =>
