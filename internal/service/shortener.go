@@ -56,7 +56,6 @@ func (s *ShortenerService) ValidateDestinationURL(rawURL string) error {
 		return domain.ErrInvalidURL
 	}
 
-	// Block loopback and local targets
 	if host == "localhost" || strings.HasSuffix(host, ".local") || strings.HasSuffix(host, ".internal") {
 		return fmt.Errorf("%w: internal hosts are forbidden", domain.ErrInvalidURL)
 	}
@@ -120,6 +119,7 @@ func (s *ShortenerService) CreateLink(ctx context.Context, req *domain.CreateLin
 		OGTitle:        req.OGTitle,
 		OGDescription:  req.OGDescription,
 		OGImage:        req.OGImage,
+		Tags:           req.Tags,
 		ExpiresAt:      req.ExpiresAt,
 	}
 
@@ -138,7 +138,6 @@ func (s *ShortenerService) CreateLink(ctx context.Context, req *domain.CreateLin
 			return nil, err
 		}
 	} else {
-		// Attempt random generation with collision retry up to 3 times
 		maxRetries := 3
 		var lastErr error
 		for i := 0; i < maxRetries; i++ {
@@ -154,7 +153,7 @@ func (s *ShortenerService) CreateLink(ctx context.Context, req *domain.CreateLin
 			}
 			if errors.Is(err, domain.ErrSlugAlreadyExists) {
 				lastErr = err
-				continue // Retry with a new random token
+				continue
 			}
 			return nil, err
 		}
@@ -166,6 +165,68 @@ func (s *ShortenerService) CreateLink(ctx context.Context, req *domain.CreateLin
 
 	link.ShortURL = fmt.Sprintf("%s/%s", s.baseURL, link.ShortCode)
 	return link, nil
+}
+
+// BulkCreateLinks creates up to 100 links atomically in one transaction.
+func (s *ShortenerService) BulkCreateLinks(ctx context.Context, requests []domain.CreateLinkRequest) ([]*domain.Link, error) {
+	if len(requests) == 0 {
+		return []*domain.Link{}, nil
+	}
+	if len(requests) > 100 {
+		return nil, domain.ErrBulkLimitExceeded
+	}
+
+	linksToCreate := make([]*domain.Link, 0, len(requests))
+	for _, req := range requests {
+		if err := s.ValidateDestinationURL(req.OriginalURL); err != nil {
+			return nil, fmt.Errorf("invalid URL [%s]: %w", req.OriginalURL, err)
+		}
+
+		shortCode := req.CustomSlug
+		if shortCode == "" {
+			code, err := base62.GenerateRandom(7)
+			if err != nil {
+				return nil, err
+			}
+			shortCode = code
+		}
+
+		link := &domain.Link{
+			DomainID:       req.DomainID,
+			ShortCode:      shortCode,
+			OriginalURL:    req.OriginalURL,
+			Title:          req.Title,
+			IsActive:       true,
+			ExpiredURL:     req.ExpiredURL,
+			TargetingRules: req.TargetingRules,
+			OGTitle:        req.OGTitle,
+			OGDescription:  req.OGDescription,
+			OGImage:        req.OGImage,
+			Tags:           req.Tags,
+			ExpiresAt:      req.ExpiresAt,
+		}
+
+		if req.Password != nil && strings.TrimSpace(*req.Password) != "" {
+			hashed, err := s.HashPassword(*req.Password)
+			if err != nil {
+				return nil, err
+			}
+			link.PasswordHash = &hashed
+			link.IsPasswordProtected = true
+		}
+
+		linksToCreate = append(linksToCreate, link)
+	}
+
+	if err := s.repo.BulkCreate(ctx, linksToCreate); err != nil {
+		return nil, err
+	}
+
+	for _, l := range linksToCreate {
+		l.ShortURL = fmt.Sprintf("%s/%s", s.baseURL, l.ShortCode)
+	}
+
+	return linksToCreate, nil
 }
 
 // ResolveLink looks up a short link for redirection and validates its status.
@@ -181,7 +242,6 @@ func (s *ShortenerService) ResolveLink(ctx context.Context, domainID *int64, sho
 
 	if link.ExpiresAt != nil && link.ExpiresAt.Before(time.Now().UTC()) {
 		if link.ExpiredURL != nil && *link.ExpiredURL != "" {
-			// Expired with custom fallback destination
 			return &domain.Link{
 				OriginalURL: *link.ExpiredURL,
 				IsActive:    true,
@@ -203,8 +263,8 @@ func (s *ShortenerService) GetLink(ctx context.Context, id int64) (*domain.Link,
 	return link, nil
 }
 
-// ListLinks fetches paginated links.
-func (s *ShortenerService) ListLinks(ctx context.Context, domainID *int64, page, limit int) ([]*domain.Link, int64, error) {
+// ListLinks fetches paginated links with optional tag and search filters.
+func (s *ShortenerService) ListLinks(ctx context.Context, domainID *int64, tag, search string, page, limit int) ([]*domain.Link, int64, error) {
 	if page < 1 {
 		page = 1
 	}
@@ -213,7 +273,7 @@ func (s *ShortenerService) ListLinks(ctx context.Context, domainID *int64, page,
 	}
 	offset := (page - 1) * limit
 
-	links, total, err := s.repo.List(ctx, domainID, offset, limit)
+	links, total, err := s.repo.ListWithFilter(ctx, domainID, tag, search, offset, limit)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -242,7 +302,7 @@ func (s *ShortenerService) UpdateLink(ctx context.Context, id int64, req *domain
 	if req.Password != nil {
 		if *req.Password == "" {
 			empty := ""
-			passwordHash = &empty // signal to clear password
+			passwordHash = &empty
 		} else {
 			hashed, err := s.HashPassword(*req.Password)
 			if err != nil {
@@ -258,7 +318,6 @@ func (s *ShortenerService) UpdateLink(ctx context.Context, id int64, req *domain
 	}
 	link.ShortURL = fmt.Sprintf("%s/%s", s.baseURL, link.ShortCode)
 
-	// Invalidate Redis cache
 	if s.cacheRepo != nil {
 		_ = s.cacheRepo.InvalidateLink(ctx, link.DomainID, link.ShortCode)
 	}

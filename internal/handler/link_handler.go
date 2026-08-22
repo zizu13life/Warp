@@ -23,6 +23,7 @@ func NewLinkHandler(shortener *service.ShortenerService) *LinkHandler {
 func (h *LinkHandler) RegisterRoutes(r chi.Router) {
 	r.Route("/api/v1/links", func(r chi.Router) {
 		r.Post("/", h.CreateLink)
+		r.Post("/bulk", h.BulkCreateLinks)
 		r.Get("/", h.ListLinks)
 		r.Get("/{id}", h.GetLink)
 		r.Patch("/{id}", h.UpdateLink)
@@ -54,6 +55,31 @@ func (h *LinkHandler) CreateLink(w http.ResponseWriter, r *http.Request) {
 	}
 
 	respondJSON(w, http.StatusCreated, link)
+}
+
+// BulkCreateLinks creates up to 100 links in one atomic transaction.
+func (h *LinkHandler) BulkCreateLinks(w http.ResponseWriter, r *http.Request) {
+	var req domain.BulkCreateLinkRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		respondJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid request body format"})
+		return
+	}
+
+	links, err := h.shortener.BulkCreateLinks(r.Context(), req.Links)
+	if err != nil {
+		if errors.Is(err, domain.ErrBulkLimitExceeded) || errors.Is(err, domain.ErrInvalidURL) {
+			respondJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+			return
+		}
+		if errors.Is(err, domain.ErrSlugAlreadyExists) {
+			respondJSON(w, http.StatusConflict, map[string]string{"error": "One or more custom slugs are already taken"})
+			return
+		}
+		respondJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+
+	respondJSON(w, http.StatusCreated, domain.BulkCreateLinkResponse{Links: links})
 }
 
 // UnlockLink verifies password for a protected link and sets 24h unlock cookie.
@@ -89,7 +115,6 @@ func (h *LinkHandler) UnlockLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Set unlock cookie for 24 hours
 	http.SetCookie(w, &http.Cookie{
 		Name:     fmt.Sprintf("warp_unlock_%d", link.ID),
 		Value:    "unlocked",
@@ -104,12 +129,14 @@ func (h *LinkHandler) UnlockLink(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// ListLinks returns paginated links.
+// ListLinks returns paginated links with tag and search filtering.
 func (h *LinkHandler) ListLinks(w http.ResponseWriter, r *http.Request) {
 	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	tag := r.URL.Query().Get("tag")
+	search := r.URL.Query().Get("search")
 
-	links, total, err := h.shortener.ListLinks(r.Context(), nil, page, limit)
+	links, total, err := h.shortener.ListLinks(r.Context(), nil, tag, search, page, limit)
 	if err != nil {
 		respondJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
