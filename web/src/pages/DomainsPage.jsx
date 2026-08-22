@@ -201,7 +201,8 @@ export default function DomainsPage() {
               }}
             />
             <input
-              className="input pl-9 font-mono text-xs"
+              className="input font-mono text-xs"
+              style={{ paddingLeft: '38px' }}
               placeholder="links.yourbrand.com"
               value={domainInput}
               onChange={e => setDomainInput(e.target.value)}
