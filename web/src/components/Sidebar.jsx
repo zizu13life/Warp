@@ -53,17 +53,22 @@ export default function Sidebar() {
       </nav>
 
       {/* Footer */}
-      <div className="p-4 border-t" style={{ borderColor: 'var(--color-border)' }}>
+      <div className="p-3 border-t" style={{ borderColor: 'var(--color-border)' }}>
         <a
           href="http://localhost:8080/healthz"
           target="_blank"
           rel="noreferrer"
-          className="flex items-center gap-2 text-xs px-3 py-2 rounded-lg transition-colors"
-          style={{ color: 'var(--color-foreground-muted)' }}
+          className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-md transition-colors w-full"
+          style={{
+            background: 'rgba(16,185,129,0.07)',
+            border: '1px solid rgba(16,185,129,0.15)',
+            color: 'var(--color-foreground-muted)',
+            textDecoration: 'none',
+          }}
         >
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+          <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: '#10b981' }} />
           <span>API healthy</span>
-          <ExternalLink className="w-3 h-3 ml-auto" />
+          <ExternalLink className="w-3 h-3 ml-auto opacity-50" />
         </a>
       </div>
     </aside>

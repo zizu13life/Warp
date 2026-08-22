@@ -316,3 +316,9 @@ tbody td {
 
 /* ── Divider ────────────────────────────────────────────────────────────────── */
 .divider { height: 1px; background: var(--color-border); margin: 0; }
+
+/* ── Table row group-hover reveal ───────────────────────────────────────────── */
+/* Tailwind v4 arbitrary group names (group/row) work via data-[...] in v4,   */
+/* but for broad compat we handle the reveal via native CSS :hover on the row.  */
+tr:hover .copy-on-hover { opacity: 1; }
+.copy-on-hover { opacity: 0; transition: opacity 120ms; }

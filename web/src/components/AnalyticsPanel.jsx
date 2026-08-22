@@ -82,11 +82,40 @@ export default function AnalyticsPanel({ linkId, period = 7 }) {
 
   if (!linkId) {
     return (
-      <div className="rounded-2xl flex flex-col items-center justify-center py-24 text-center"
-        style={{ border: '1px dashed var(--color-border)' }}>
-        <MousePointerClick className="w-10 h-10 mb-3" style={{ color: 'var(--color-primary)', opacity: 0.5 }} />
-        <div className="font-semibold mb-1" style={{ color: 'var(--color-foreground)' }}>Select a link to view analytics</div>
-        <div className="text-sm" style={{ color: 'var(--color-foreground-muted)' }}>Go to Links and click the analytics button on any link.</div>
+      <div
+        className="rounded-2xl p-10 flex flex-col items-center text-center animate-fadeIn"
+        style={{ border: '1px dashed var(--color-border)' }}
+      >
+        <div
+          className="w-11 h-11 rounded-xl flex items-center justify-center mb-4"
+          style={{ background: 'var(--color-primary-muted)', color: 'var(--color-primary)' }}
+        >
+          <MousePointerClick style={{ width: 20, height: 20, strokeWidth: 1.75 }} />
+        </div>
+        <div className="font-semibold text-base mb-1.5" style={{ color: 'var(--color-foreground)' }}>
+          Select a link to view analytics
+        </div>
+        <p className="text-sm mb-6 max-w-sm" style={{ color: 'var(--color-foreground-muted)', lineHeight: 1.6 }}>
+          Once your link has traffic, you'll see a full breakdown across time, geography, devices, and referrers.
+        </p>
+        {/* Preview bullets — teach what's coming */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 w-full max-w-lg">
+          {[
+            { icon: Globe, label: 'Traffic sources', sub: 'Referrers & direct vs social' },
+            { icon: Monitor, label: 'Device breakdown', sub: 'Mobile, desktop, browser, OS' },
+            { icon: MousePointerClick, label: 'Click timeseries', sub: 'Clicks & unique visitors over time' },
+          ].map(({ icon: Icon, label, sub }) => (
+            <div
+              key={label}
+              className="flex flex-col items-center gap-2 rounded-xl p-4"
+              style={{ background: 'var(--color-surface-2)', border: '1px solid var(--color-border)' }}
+            >
+              <Icon style={{ width: 16, height: 16, strokeWidth: 1.75, color: 'var(--color-primary)', opacity: 0.8 }} />
+              <div className="text-xs font-medium" style={{ color: 'var(--color-foreground)' }}>{label}</div>
+              <div className="text-xs text-center" style={{ color: 'var(--color-foreground-muted)' }}>{sub}</div>
+            </div>
+          ))}
+        </div>
       </div>
     );
   }

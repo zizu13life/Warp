@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createLink } from '../lib/api';
-import { ArrowRight, Link2, ChevronDown, ChevronUp, Shield, Loader2, QrCode, Copy, Check, ExternalLink } from 'lucide-react';
+import { ArrowRight, Link2, ChevronDown, ChevronUp, Loader2, QrCode, Copy, Check, ExternalLink } from 'lucide-react';
 import { cn } from '../lib/utils';
 
 export default function CreateLinkForm({ domains = [] }) {
@@ -102,20 +102,33 @@ export default function CreateLinkForm({ domains = [] }) {
             </button>
           </div>
 
-          {/* Advanced options toggle */}
-          <div className="flex items-center justify-between">
+          {/* Advanced options toggle — Fix 6: proper disclosure affordance */}
+          <div className="flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={() => setShow(v => !v)}
-              className="flex items-center gap-1 text-xs font-medium transition-colors"
-              style={{ color: 'var(--color-foreground-muted)' }}
+              className="flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-md transition-all"
+              style={{
+                color: showAdvanced ? 'var(--color-foreground)' : 'var(--color-foreground-muted)',
+                background: showAdvanced ? 'var(--color-surface-3)' : 'transparent',
+                border: '1px solid',
+                borderColor: showAdvanced ? 'var(--color-border-strong)' : 'var(--color-border)',
+              }}
             >
-              {showAdvanced ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+              {showAdvanced ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
               Advanced options
             </button>
-            <div className="flex items-center gap-1.5 text-xs" style={{ color: 'var(--color-foreground-muted)' }}>
-              <Shield className="w-3.5 h-3.5" style={{ color: 'var(--color-success)' }} />
-              <span>Malicious URL protection active</span>
+            {/* Fix 7: Standardized StatusPill — matches sidebar's API healthy pill */}
+            <div
+              className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-md"
+              style={{
+                background: 'rgba(16,185,129,0.07)',
+                border: '1px solid rgba(16,185,129,0.15)',
+                color: 'var(--color-foreground-muted)',
+              }}
+            >
+              <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: 'var(--color-success)' }} />
+              <span>URL protection active</span>
             </div>
           </div>
 
