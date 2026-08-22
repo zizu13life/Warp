@@ -163,7 +163,7 @@ export default function AnalyticsPanel({ linkId, period = 7 }) {
         </p>
 
         {/* Linear-style Chart Skeletons */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 w-full max-w-2xl text-left">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 w-full max-w-4xl text-left">
           {/* Timeseries Preview */}
           <div
             className="rounded-xl p-3.5 space-y-2.5 transition-all"

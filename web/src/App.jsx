@@ -41,10 +41,9 @@ function MainLayout() {
           style={{
             flex: 1,
             overflowY: 'auto',
-            padding: '28px 36px',
-            maxWidth: '1000px',
+            padding: '24px 32px',
             width: '100%',
-            margin: '0 auto',
+            minWidth: 0,
           }}
         >
           <Routes>
