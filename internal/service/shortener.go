@@ -14,6 +14,7 @@ import (
 	"github.com/distributed-url-shortener/internal/repository/postgres"
 	"github.com/distributed-url-shortener/internal/repository/redis"
 	"github.com/distributed-url-shortener/pkg/base62"
+	"golang.org/x/crypto/bcrypt"
 )
 
 var (
@@ -70,10 +71,31 @@ func (s *ShortenerService) ValidateDestinationURL(rawURL string) error {
 	return nil
 }
 
-// CreateLink handles short code generation, collision retry, and database insertion.
+// HashPassword creates a secure bcrypt hash of the link password.
+func (s *ShortenerService) HashPassword(password string) (string, error) {
+	bytes, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	if err != nil {
+		return "", fmt.Errorf("failed to hash password: %w", err)
+	}
+	return string(bytes), nil
+}
+
+// VerifyPassword checks plaintext password against stored bcrypt hash.
+func (s *ShortenerService) VerifyPassword(hash string, password string) bool {
+	err := bcrypt.CompareHashAndPassword([]byte(hash), []byte(password))
+	return err == nil
+}
+
+// CreateLink handles short code generation, collision retry, password hashing, and database insertion.
 func (s *ShortenerService) CreateLink(ctx context.Context, req *domain.CreateLinkRequest) (*domain.Link, error) {
 	if err := s.ValidateDestinationURL(req.OriginalURL); err != nil {
 		return nil, err
+	}
+
+	if req.ExpiredURL != nil && *req.ExpiredURL != "" {
+		if err := s.ValidateDestinationURL(*req.ExpiredURL); err != nil {
+			return nil, fmt.Errorf("invalid expired fallback URL: %w", err)
+		}
 	}
 
 	var shortCode string
@@ -93,7 +115,17 @@ func (s *ShortenerService) CreateLink(ctx context.Context, req *domain.CreateLin
 		OriginalURL: req.OriginalURL,
 		Title:       req.Title,
 		IsActive:    true,
+		ExpiredURL:  req.ExpiredURL,
 		ExpiresAt:   req.ExpiresAt,
+	}
+
+	if req.Password != nil && strings.TrimSpace(*req.Password) != "" {
+		hashed, err := s.HashPassword(*req.Password)
+		if err != nil {
+			return nil, err
+		}
+		link.PasswordHash = &hashed
+		link.IsPasswordProtected = true
 	}
 
 	if isCustom {
@@ -144,6 +176,13 @@ func (s *ShortenerService) ResolveLink(ctx context.Context, domainID *int64, sho
 	}
 
 	if link.ExpiresAt != nil && link.ExpiresAt.Before(time.Now().UTC()) {
+		if link.ExpiredURL != nil && *link.ExpiredURL != "" {
+			// Expired with custom fallback destination
+			return &domain.Link{
+				OriginalURL: *link.ExpiredURL,
+				IsActive:    true,
+			}, nil
+		}
 		return nil, domain.ErrLinkExpired
 	}
 
@@ -189,7 +228,27 @@ func (s *ShortenerService) UpdateLink(ctx context.Context, id int64, req *domain
 			return nil, err
 		}
 	}
-	link, err := s.repo.Update(ctx, id, req)
+	if req.ExpiredURL != nil && *req.ExpiredURL != "" {
+		if err := s.ValidateDestinationURL(*req.ExpiredURL); err != nil {
+			return nil, fmt.Errorf("invalid expired fallback URL: %w", err)
+		}
+	}
+
+	var passwordHash *string
+	if req.Password != nil {
+		if *req.Password == "" {
+			empty := ""
+			passwordHash = &empty // signal to clear password
+		} else {
+			hashed, err := s.HashPassword(*req.Password)
+			if err != nil {
+				return nil, err
+			}
+			passwordHash = &hashed
+		}
+	}
+
+	link, err := s.repo.Update(ctx, id, req, passwordHash)
 	if err != nil {
 		return nil, err
 	}

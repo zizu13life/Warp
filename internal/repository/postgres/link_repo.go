@@ -23,8 +23,12 @@ func NewLinkRepository(pool *pgxpool.Pool) *LinkRepository {
 // Create inserts a new short link into the database.
 func (r *LinkRepository) Create(ctx context.Context, link *domain.Link) error {
 	query := `
-		INSERT INTO links (domain_id, short_code, original_url, title, is_active, expires_at, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW())
+		INSERT INTO links (
+			domain_id, short_code, original_url, title, is_active,
+			is_password_protected, password_hash, expired_url,
+			expires_at, created_at, updated_at
+		)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW(), NOW())
 		RETURNING id, clicks_count, created_at, updated_at
 	`
 
@@ -36,6 +40,9 @@ func (r *LinkRepository) Create(ctx context.Context, link *domain.Link) error {
 		link.OriginalURL,
 		link.Title,
 		link.IsActive,
+		link.IsPasswordProtected,
+		link.PasswordHash,
+		link.ExpiredURL,
 		link.ExpiresAt,
 	).Scan(&link.ID, &link.ClicksCount, &link.CreatedAt, &link.UpdatedAt)
 
@@ -57,14 +64,18 @@ func (r *LinkRepository) GetByCode(ctx context.Context, domainID *int64, shortCo
 
 	if domainID != nil {
 		query = `
-			SELECT id, domain_id, short_code, original_url, title, is_active, clicks_count, expires_at, created_at, updated_at
+			SELECT id, domain_id, short_code, original_url, title, is_active,
+			       is_password_protected, password_hash, expired_url,
+			       clicks_count, expires_at, created_at, updated_at
 			FROM links
 			WHERE domain_id = $1 AND short_code = $2
 		`
 		row = r.pool.QueryRow(ctx, query, *domainID, shortCode)
 	} else {
 		query = `
-			SELECT id, domain_id, short_code, original_url, title, is_active, clicks_count, expires_at, created_at, updated_at
+			SELECT id, domain_id, short_code, original_url, title, is_active,
+			       is_password_protected, password_hash, expired_url,
+			       clicks_count, expires_at, created_at, updated_at
 			FROM links
 			WHERE domain_id IS NULL AND short_code = $1
 		`
@@ -79,6 +90,9 @@ func (r *LinkRepository) GetByCode(ctx context.Context, domainID *int64, shortCo
 		&link.OriginalURL,
 		&link.Title,
 		&link.IsActive,
+		&link.IsPasswordProtected,
+		&link.PasswordHash,
+		&link.ExpiredURL,
 		&link.ClicksCount,
 		&link.ExpiresAt,
 		&link.CreatedAt,
@@ -98,7 +112,9 @@ func (r *LinkRepository) GetByCode(ctx context.Context, domainID *int64, shortCo
 // GetByID fetches a single link by primary key.
 func (r *LinkRepository) GetByID(ctx context.Context, id int64) (*domain.Link, error) {
 	query := `
-		SELECT id, domain_id, short_code, original_url, title, is_active, clicks_count, expires_at, created_at, updated_at
+		SELECT id, domain_id, short_code, original_url, title, is_active,
+		       is_password_protected, password_hash, expired_url,
+		       clicks_count, expires_at, created_at, updated_at
 		FROM links
 		WHERE id = $1
 	`
@@ -110,6 +126,9 @@ func (r *LinkRepository) GetByID(ctx context.Context, id int64) (*domain.Link, e
 		&link.OriginalURL,
 		&link.Title,
 		&link.IsActive,
+		&link.IsPasswordProtected,
+		&link.PasswordHash,
+		&link.ExpiredURL,
 		&link.ClicksCount,
 		&link.ExpiresAt,
 		&link.CreatedAt,
@@ -139,7 +158,9 @@ func (r *LinkRepository) List(ctx context.Context, domainID *int64, offset, limi
 	}
 
 	query := `
-		SELECT id, domain_id, short_code, original_url, title, is_active, clicks_count, expires_at, created_at, updated_at
+		SELECT id, domain_id, short_code, original_url, title, is_active,
+		       is_password_protected, password_hash, expired_url,
+		       clicks_count, expires_at, created_at, updated_at
 		FROM links
 		ORDER BY created_at DESC
 		LIMIT $1 OFFSET $2
@@ -160,6 +181,9 @@ func (r *LinkRepository) List(ctx context.Context, domainID *int64, offset, limi
 			&link.OriginalURL,
 			&link.Title,
 			&link.IsActive,
+			&link.IsPasswordProtected,
+			&link.PasswordHash,
+			&link.ExpiredURL,
 			&link.ClicksCount,
 			&link.ExpiresAt,
 			&link.CreatedAt,
@@ -174,7 +198,7 @@ func (r *LinkRepository) List(ctx context.Context, domainID *int64, offset, limi
 }
 
 // Update modifies an existing link.
-func (r *LinkRepository) Update(ctx context.Context, id int64, req *domain.UpdateLinkRequest) (*domain.Link, error) {
+func (r *LinkRepository) Update(ctx context.Context, id int64, req *domain.UpdateLinkRequest, passwordHash *string) (*domain.Link, error) {
 	updates := []string{"updated_at = NOW()"}
 	args := []interface{}{id}
 	argIdx := 2
@@ -194,17 +218,33 @@ func (r *LinkRepository) Update(ctx context.Context, id int64, req *domain.Updat
 		args = append(args, *req.IsActive)
 		argIdx++
 	}
+	if req.ExpiredURL != nil {
+		updates = append(updates, fmt.Sprintf("expired_url = $%d", argIdx))
+		args = append(args, *req.ExpiredURL)
+		argIdx++
+	}
 	if req.ExpiresAt != nil {
 		updates = append(updates, fmt.Sprintf("expires_at = $%d", argIdx))
 		args = append(args, *req.ExpiresAt)
 		argIdx++
+	}
+	if passwordHash != nil {
+		if *passwordHash == "" {
+			updates = append(updates, fmt.Sprintf("password_hash = NULL, is_password_protected = FALSE"))
+		} else {
+			updates = append(updates, fmt.Sprintf("password_hash = $%d, is_password_protected = TRUE", argIdx))
+			args = append(args, *passwordHash)
+			argIdx++
+		}
 	}
 
 	query := fmt.Sprintf(`
 		UPDATE links
 		SET %s
 		WHERE id = $1
-		RETURNING id, domain_id, short_code, original_url, title, is_active, clicks_count, expires_at, created_at, updated_at
+		RETURNING id, domain_id, short_code, original_url, title, is_active,
+		          is_password_protected, password_hash, expired_url,
+		          clicks_count, expires_at, created_at, updated_at
 	`, strings.Join(updates, ", "))
 
 	var link domain.Link
@@ -215,6 +255,9 @@ func (r *LinkRepository) Update(ctx context.Context, id int64, req *domain.Updat
 		&link.OriginalURL,
 		&link.Title,
 		&link.IsActive,
+		&link.IsPasswordProtected,
+		&link.PasswordHash,
+		&link.ExpiredURL,
 		&link.ClicksCount,
 		&link.ExpiresAt,
 		&link.CreatedAt,
