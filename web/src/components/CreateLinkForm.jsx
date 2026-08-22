@@ -1,22 +1,29 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createLink } from '../lib/api';
-import { ArrowRight, Link2, ChevronDown, ChevronUp, Loader2, QrCode, Copy, Check, ExternalLink, Lock } from 'lucide-react';
+import { ArrowRight, Link2, ChevronDown, ChevronUp, Loader2, QrCode, Copy, Check, ExternalLink, Lock, Globe2, Share2 } from 'lucide-react';
+import TargetingRulesEditor from './TargetingRulesEditor';
+import SocialPreviewCard from './SocialPreviewCard';
 import { cn } from '../lib/utils';
 
 export default function CreateLinkForm({ domains = [] }) {
   const qc = useQueryClient();
-  const [url, setUrl]               = useState('');
-  const [slug, setSlug]             = useState('');
-  const [domainId, setDomainId]     = useState('');
-  const [password, setPassword]     = useState('');
-  const [expiredUrl, setExpiredUrl] = useState('');
-  const [expiresAt, setExpiresAt]   = useState('');
-  const [title, setTitle]           = useState('');
-  const [showAdvanced, setShow]     = useState(false);
-  const [result, setResult]         = useState(null);
-  const [copied, setCopied]         = useState(false);
-  const [error, setError]           = useState('');
+  const [url, setUrl]                     = useState('');
+  const [slug, setSlug]                   = useState('');
+  const [domainId, setDomainId]           = useState('');
+  const [password, setPassword]           = useState('');
+  const [expiredUrl, setExpiredUrl]       = useState('');
+  const [expiresAt, setExpiresAt]         = useState('');
+  const [title, setTitle]                 = useState('');
+  const [targetingRules, setTargetingRules] = useState([]);
+  const [ogTitle, setOgTitle]             = useState('');
+  const [ogDesc, setOgDesc]               = useState('');
+  const [ogImage, setOgImage]             = useState('');
+  const [activeTab, setActiveTab]         = useState('general');
+  const [showAdvanced, setShow]           = useState(false);
+  const [result, setResult]               = useState(null);
+  const [copied, setCopied]               = useState(false);
+  const [error, setError]                 = useState('');
 
   const mutation = useMutation({
     mutationFn: createLink,
@@ -35,12 +42,16 @@ export default function CreateLinkForm({ domains = [] }) {
     if (!url.trim()) return;
     setResult(null);
     const payload = { original_url: url.trim() };
-    if (slug)        payload.custom_slug = slug.trim();
-    if (domainId)    payload.domain_id = parseInt(domainId);
-    if (password)    payload.password = password;
-    if (expiredUrl)  payload.expired_url = expiredUrl.trim();
-    if (expiresAt)   payload.expires_at = new Date(expiresAt).toISOString();
-    if (title)       payload.title = title.trim();
+    if (slug)             payload.custom_slug = slug.trim();
+    if (domainId)         payload.domain_id = parseInt(domainId);
+    if (password)         payload.password = password;
+    if (expiredUrl)       payload.expired_url = expiredUrl.trim();
+    if (expiresAt)        payload.expires_at = new Date(expiresAt).toISOString();
+    if (title)            payload.title = title.trim();
+    if (targetingRules.length > 0) payload.targeting_rules = targetingRules.filter(r => r.url && r.url.trim() !== '');
+    if (ogTitle)          payload.og_title = ogTitle.trim();
+    if (ogDesc)           payload.og_description = ogDesc.trim();
+    if (ogImage)          payload.og_image = ogImage.trim();
     mutation.mutate(payload);
   };
 
@@ -71,7 +82,7 @@ export default function CreateLinkForm({ domains = [] }) {
             Shorten a Link
           </h2>
           <p className="text-xs mt-0.5" style={{ color: 'var(--color-foreground-muted)' }}>
-            Sub-5ms edge redirects, password protection, automated QR codes, and privacy attribution.
+            Sub-5ms edge redirects, geo/device smart routing, OpenGraph previews, and password protection.
           </p>
         </div>
 
@@ -142,6 +153,9 @@ export default function CreateLinkForm({ domains = [] }) {
                 <ChevronDown style={{ width: 12, height: 12, strokeWidth: 2 }} />
               )}
               <span>Advanced options</span>
+              {(targetingRules.length > 0 || password || ogTitle) && (
+                <span className="w-1.5 h-1.5 rounded-full" style={{ background: 'var(--color-primary)' }} />
+              )}
             </button>
 
             {/* Standardized StatusPill */}
@@ -158,92 +172,193 @@ export default function CreateLinkForm({ domains = [] }) {
             </div>
           </div>
 
-          {/* Advanced fields with smooth animated entrance */}
+          {/* Advanced drawer with Tab selection */}
           {showAdvanced && (
             <div
-              className="pt-3 border-t grid grid-cols-1 sm:grid-cols-2 gap-3 animate-fadeIn"
+              className="pt-3 border-t space-y-4 animate-fadeIn"
               style={{ borderColor: 'var(--color-border)' }}
             >
-              <div>
-                <label className="block text-xs font-medium mb-1" style={{ color: 'var(--color-foreground-muted)' }}>
-                  Custom Vanity Slug
-                </label>
-                <input
-                  className="input font-mono text-xs"
-                  placeholder="launch-2026"
-                  value={slug}
-                  onChange={e => setSlug(e.target.value)}
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium mb-1" style={{ color: 'var(--color-foreground-muted)' }}>
-                  Branded Custom Domain
-                </label>
-                <select
-                  className="input text-xs"
-                  value={domainId}
-                  onChange={e => setDomainId(e.target.value)}
-                  style={{ cursor: 'pointer' }}
+              {/* Tab Navigation */}
+              <div className="flex items-center gap-1 p-1 rounded-lg" style={{ background: 'var(--color-surface-raised)' }}>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('general')}
+                  className="text-xs px-3 py-1.5 rounded-md font-medium transition-all"
+                  style={{
+                    background: activeTab === 'general' ? 'var(--color-surface-overlay)' : 'transparent',
+                    color: activeTab === 'general' ? 'var(--color-foreground)' : 'var(--color-foreground-muted)',
+                  }}
                 >
-                  <option value="">Default (localhost:8080)</option>
-                  {domains.filter(d => d.is_verified).map(d => (
-                    <option key={d.id} value={d.id}>{d.domain}</option>
-                  ))}
-                </select>
+                  General & Security
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('targeting')}
+                  className="text-xs px-3 py-1.5 rounded-md font-medium flex items-center gap-1 transition-all"
+                  style={{
+                    background: activeTab === 'targeting' ? 'var(--color-surface-overlay)' : 'transparent',
+                    color: activeTab === 'targeting' ? 'var(--color-foreground)' : 'var(--color-foreground-muted)',
+                  }}
+                >
+                  <Globe2 style={{ width: 12, height: 12, strokeWidth: 1.75 }} />
+                  Smart Targeting {targetingRules.length > 0 && `(${targetingRules.length})`}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('opengraph')}
+                  className="text-xs px-3 py-1.5 rounded-md font-medium flex items-center gap-1 transition-all"
+                  style={{
+                    background: activeTab === 'opengraph' ? 'var(--color-surface-overlay)' : 'transparent',
+                    color: activeTab === 'opengraph' ? 'var(--color-foreground)' : 'var(--color-foreground-muted)',
+                  }}
+                >
+                  <Share2 style={{ width: 12, height: 12, strokeWidth: 1.75 }} />
+                  Social Preview (OG)
+                </button>
               </div>
 
-              {/* Password Protection */}
-              <div>
-                <label className="block text-xs font-medium mb-1 flex items-center gap-1" style={{ color: 'var(--color-foreground-muted)' }}>
-                  <Lock style={{ width: 11, height: 11, strokeWidth: 1.75 }} />
-                  <span>Password Protection (optional)</span>
-                </label>
-                <input
-                  type="password"
-                  className="input text-xs"
-                  placeholder="Secret access passcode"
-                  value={password}
-                  onChange={e => setPassword(e.target.value)}
-                />
-              </div>
+              {/* Tab 1: General & Security */}
+              {activeTab === 'general' && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 animate-fadeIn">
+                  <div>
+                    <label className="block text-xs font-medium mb-1" style={{ color: 'var(--color-foreground-muted)' }}>
+                      Custom Vanity Slug
+                    </label>
+                    <input
+                      className="input font-mono text-xs"
+                      placeholder="launch-2026"
+                      value={slug}
+                      onChange={e => setSlug(e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1" style={{ color: 'var(--color-foreground-muted)' }}>
+                      Branded Custom Domain
+                    </label>
+                    <select
+                      className="input text-xs"
+                      value={domainId}
+                      onChange={e => setDomainId(e.target.value)}
+                      style={{ cursor: 'pointer' }}
+                    >
+                      <option value="">Default (localhost:8080)</option>
+                      {domains.filter(d => d.is_verified).map(d => (
+                        <option key={d.id} value={d.id}>{d.domain}</option>
+                      ))}
+                    </select>
+                  </div>
 
-              {/* Custom Expired Fallback URL */}
-              <div>
-                <label className="block text-xs font-medium mb-1" style={{ color: 'var(--color-foreground-muted)' }}>
-                  Custom Expired Fallback URL (optional)
-                </label>
-                <input
-                  type="url"
-                  className="input font-mono text-xs"
-                  placeholder="https://mysite.com/offer-ended"
-                  value={expiredUrl}
-                  onChange={e => setExpiredUrl(e.target.value)}
-                />
-              </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1 flex items-center gap-1" style={{ color: 'var(--color-foreground-muted)' }}>
+                      <Lock style={{ width: 11, height: 11, strokeWidth: 1.75 }} />
+                      <span>Password Protection (optional)</span>
+                    </label>
+                    <input
+                      type="password"
+                      className="input text-xs"
+                      placeholder="Secret access passcode"
+                      value={password}
+                      onChange={e => setPassword(e.target.value)}
+                    />
+                  </div>
 
-              <div>
-                <label className="block text-xs font-medium mb-1" style={{ color: 'var(--color-foreground-muted)' }}>
-                  Title / Tag (optional)
-                </label>
-                <input
-                  className="input text-xs"
-                  placeholder="Marketing Campaign Link"
-                  value={title}
-                  onChange={e => setTitle(e.target.value)}
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium mb-1" style={{ color: 'var(--color-foreground-muted)' }}>
-                  Expiration Date (optional)
-                </label>
-                <input
-                  type="datetime-local"
-                  className="input text-xs"
-                  value={expiresAt}
-                  onChange={e => setExpiresAt(e.target.value)}
-                  style={{ colorScheme: 'dark' }}
-                />
-              </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1" style={{ color: 'var(--color-foreground-muted)' }}>
+                      Custom Expired Fallback URL (optional)
+                    </label>
+                    <input
+                      type="url"
+                      className="input font-mono text-xs"
+                      placeholder="https://mysite.com/offer-ended"
+                      value={expiredUrl}
+                      onChange={e => setExpiredUrl(e.target.value)}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium mb-1" style={{ color: 'var(--color-foreground-muted)' }}>
+                      Title / Reference Tag
+                    </label>
+                    <input
+                      className="input text-xs"
+                      placeholder="Marketing Campaign Link"
+                      value={title}
+                      onChange={e => setTitle(e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1" style={{ color: 'var(--color-foreground-muted)' }}>
+                      Expiration Date (optional)
+                    </label>
+                    <input
+                      type="datetime-local"
+                      className="input text-xs"
+                      value={expiresAt}
+                      onChange={e => setExpiresAt(e.target.value)}
+                      style={{ colorScheme: 'dark' }}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* Tab 2: Smart Targeting */}
+              {activeTab === 'targeting' && (
+                <div className="animate-fadeIn">
+                  <TargetingRulesEditor rules={targetingRules} onChange={setTargetingRules} />
+                </div>
+              )}
+
+              {/* Tab 3: OpenGraph Social Previews */}
+              {activeTab === 'opengraph' && (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 animate-fadeIn">
+                  <div className="space-y-3">
+                    <div>
+                      <label className="block text-xs font-medium mb-1" style={{ color: 'var(--color-foreground-muted)' }}>
+                        Social Card Title (og:title)
+                      </label>
+                      <input
+                        className="input text-xs"
+                        placeholder="e.g. Introducing Warp 2.0"
+                        value={ogTitle}
+                        onChange={e => setOgTitle(e.target.value)}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium mb-1" style={{ color: 'var(--color-foreground-muted)' }}>
+                        Social Card Description (og:description)
+                      </label>
+                      <textarea
+                        className="input text-xs w-full py-2"
+                        rows={2}
+                        placeholder="Custom preview snippet shown in social shares"
+                        value={ogDesc}
+                        onChange={e => setOgDesc(e.target.value)}
+                        style={{ height: 'auto', resize: 'vertical' }}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium mb-1" style={{ color: 'var(--color-foreground-muted)' }}>
+                        Social Card Image URL (og:image)
+                      </label>
+                      <input
+                        type="url"
+                        className="input font-mono text-xs"
+                        placeholder="https://mysite.com/og-banner.png"
+                        value={ogImage}
+                        onChange={e => setOgImage(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <SocialPreviewCard
+                      title={ogTitle || title}
+                      description={ogDesc}
+                      image={ogImage}
+                      url={url}
+                    />
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
