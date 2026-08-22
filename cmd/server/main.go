@@ -13,12 +13,13 @@ import (
 
 	"github.com/distributed-url-shortener/internal/config"
 	"github.com/distributed-url-shortener/internal/handler"
+	"github.com/distributed-url-shortener/internal/middleware"
 	"github.com/distributed-url-shortener/internal/platform/geoip"
 	"github.com/distributed-url-shortener/internal/repository/postgres"
 	"github.com/distributed-url-shortener/internal/repository/redis"
 	"github.com/distributed-url-shortener/internal/service"
 	"github.com/go-chi/chi/v5"
-	"github.com/go-chi/chi/v5/middleware"
+	chiMiddleware "github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
 )
 
@@ -86,11 +87,11 @@ func main() {
 	r := chi.NewRouter()
 
 	// Base Middlewares
-	r.Use(middleware.RequestID)
-	r.Use(middleware.RealIP)
-	r.Use(middleware.Logger)
-	r.Use(middleware.Recoverer)
-	r.Use(middleware.Timeout(60 * time.Second))
+	r.Use(chiMiddleware.RequestID)
+	r.Use(chiMiddleware.RealIP)
+	r.Use(chiMiddleware.Logger)
+	r.Use(chiMiddleware.Recoverer)
+	r.Use(chiMiddleware.Timeout(60 * time.Second))
 
 	// CORS Configuration
 	r.Use(cors.Handler(cors.Options{
@@ -114,13 +115,25 @@ func main() {
 		_ = json.NewEncoder(w).Encode(resp)
 	})
 
+	// Rate Limiters
+	// Redirect hot-path: generous limit (600 req/min per IP)
+	redirectRL := middleware.NewRateLimiter(redisClient, 600, time.Minute, middleware.IPKeyFunc)
+	// Management API: conservative limit (60 req/min per IP)
+	managementRL := middleware.NewRateLimiter(redisClient, 60, time.Minute, middleware.IPKeyFunc)
+
 	// Register Management API routes
-	linkHandler.RegisterRoutes(r)
-	analyticsHandler.RegisterRoutes(r)
-	domainHandler.RegisterRoutes(r)
+	r.Group(func(r chi.Router) {
+		r.Use(managementRL.Handler)
+		linkHandler.RegisterRoutes(r)
+		analyticsHandler.RegisterRoutes(r)
+		domainHandler.RegisterRoutes(r)
+	})
 
 	// Register Hot-Path Public Redirect route (mounted last to avoid route shadow)
-	redirectHandler.RegisterRoutes(r)
+	r.Group(func(r chi.Router) {
+		r.Use(redirectRL.Handler)
+		redirectHandler.RegisterRoutes(r)
+	})
 
 	serverAddr := fmt.Sprintf("%s:%s", cfg.Server.Host, cfg.Server.Port)
 	srv := &http.Server{
