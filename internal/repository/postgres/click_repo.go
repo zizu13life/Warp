@@ -31,17 +31,20 @@ func (r *ClickRepository) BatchInsert(ctx context.Context, records []*domain.Cli
 		_ = tx.Rollback(ctx)
 	}()
 
-	// 1. Build multi-row INSERT query
+	// 1. Build multi-row INSERT query with UTM columns
+	colsPerRow := 14
 	valueStrings := make([]string, 0, len(records))
-	valueArgs := make([]interface{}, 0, len(records)*9)
+	valueArgs := make([]interface{}, 0, len(records)*colsPerRow)
 	clickCountsByLink := make(map[int64]int64)
 
 	for i, rec := range records {
-		offset := i * 9
-		valueStrings = append(valueStrings, fmt.Sprintf(
-			"($%d, $%d, $%d, $%d, $%d, $%d, $%d, $%d, $%d)",
-			offset+1, offset+2, offset+3, offset+4, offset+5, offset+6, offset+7, offset+8, offset+9,
-		))
+		offset := i * colsPerRow
+		placeholders := make([]string, colsPerRow)
+		for p := 0; p < colsPerRow; p++ {
+			placeholders[p] = fmt.Sprintf("$%d", offset+p+1)
+		}
+		valueStrings = append(valueStrings, fmt.Sprintf("(%s)", strings.Join(placeholders, ", ")))
+
 		valueArgs = append(valueArgs,
 			rec.LinkID,
 			rec.ClickedAt,
@@ -51,6 +54,11 @@ func (r *ClickRepository) BatchInsert(ctx context.Context, records []*domain.Cli
 			rec.Browser,
 			rec.OS,
 			rec.DeviceType,
+			rec.UTMSource,
+			rec.UTMMedium,
+			rec.UTMCampaign,
+			rec.UTMTerm,
+			rec.UTMContent,
 			rec.IsUnique,
 		)
 		clickCountsByLink[rec.LinkID]++
@@ -58,7 +66,8 @@ func (r *ClickRepository) BatchInsert(ctx context.Context, records []*domain.Cli
 
 	insertQuery := fmt.Sprintf(`
 		INSERT INTO clicks (
-			link_id, clicked_at, referrer, country, city, browser, os, device_type, is_unique
+			link_id, clicked_at, referrer, country, city, browser, os, device_type,
+			utm_source, utm_medium, utm_campaign, utm_term, utm_content, is_unique
 		) VALUES %s
 	`, strings.Join(valueStrings, ", "))
 

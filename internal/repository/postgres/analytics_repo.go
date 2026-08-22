@@ -203,3 +203,93 @@ func (r *AnalyticsRepository) GetOSBreakdown(ctx context.Context, linkID int64) 
 	}
 	return stats, nil
 }
+
+// GetUTMCampaigns returns top UTM campaigns.
+func (r *AnalyticsRepository) GetUTMCampaigns(ctx context.Context, linkID int64, limit int) ([]domain.UTMStat, error) {
+	if limit <= 0 {
+		limit = 10
+	}
+	query := `
+		SELECT utm_campaign, COUNT(*) AS clicks
+		FROM clicks
+		WHERE link_id = $1 AND utm_campaign IS NOT NULL AND utm_campaign != ''
+		GROUP BY utm_campaign
+		ORDER BY clicks DESC
+		LIMIT $2
+	`
+	rows, err := r.pool.Query(ctx, query, linkID, limit)
+	if err != nil {
+		return nil, fmt.Errorf("analytics: failed to get UTM campaigns: %w", err)
+	}
+	defer rows.Close()
+
+	stats := make([]domain.UTMStat, 0)
+	for rows.Next() {
+		var s domain.UTMStat
+		if err := rows.Scan(&s.Name, &s.Clicks); err != nil {
+			return nil, err
+		}
+		stats = append(stats, s)
+	}
+	return stats, nil
+}
+
+// GetUTMSources returns top UTM sources.
+func (r *AnalyticsRepository) GetUTMSources(ctx context.Context, linkID int64, limit int) ([]domain.UTMStat, error) {
+	if limit <= 0 {
+		limit = 10
+	}
+	query := `
+		SELECT utm_source, COUNT(*) AS clicks
+		FROM clicks
+		WHERE link_id = $1 AND utm_source IS NOT NULL AND utm_source != ''
+		GROUP BY utm_source
+		ORDER BY clicks DESC
+		LIMIT $2
+	`
+	rows, err := r.pool.Query(ctx, query, linkID, limit)
+	if err != nil {
+		return nil, fmt.Errorf("analytics: failed to get UTM sources: %w", err)
+	}
+	defer rows.Close()
+
+	stats := make([]domain.UTMStat, 0)
+	for rows.Next() {
+		var s domain.UTMStat
+		if err := rows.Scan(&s.Name, &s.Clicks); err != nil {
+			return nil, err
+		}
+		stats = append(stats, s)
+	}
+	return stats, nil
+}
+
+// GetUTMMediums returns top UTM mediums.
+func (r *AnalyticsRepository) GetUTMMediums(ctx context.Context, linkID int64, limit int) ([]domain.UTMStat, error) {
+	if limit <= 0 {
+		limit = 10
+	}
+	query := `
+		SELECT utm_medium, COUNT(*) AS clicks
+		FROM clicks
+		WHERE link_id = $1 AND utm_medium IS NOT NULL AND utm_medium != ''
+		GROUP BY utm_medium
+		ORDER BY clicks DESC
+		LIMIT $2
+	`
+	rows, err := r.pool.Query(ctx, query, linkID, limit)
+	if err != nil {
+		return nil, fmt.Errorf("analytics: failed to get UTM mediums: %w", err)
+	}
+	defer rows.Close()
+
+	stats := make([]domain.UTMStat, 0)
+	for rows.Next() {
+		var s domain.UTMStat
+		if err := rows.Scan(&s.Name, &s.Clicks); err != nil {
+			return nil, err
+		}
+		stats = append(stats, s)
+	}
+	return stats, nil
+}
