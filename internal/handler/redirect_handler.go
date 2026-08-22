@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"time"
 
 	"github.com/distributed-url-shortener/internal/domain"
@@ -29,7 +30,28 @@ func (h *RedirectHandler) RegisterRoutes(r chi.Router) {
 	r.Get("/{code}", h.Redirect)
 }
 
-// Redirect handles the public fast redirect path (Cache-First + Async Analytics + Social Crawler Interception).
+// forwardQueryParams merges query params from incoming request into the target destination URL.
+func forwardQueryParams(targetURL string, reqQuery url.Values) string {
+	if len(reqQuery) == 0 {
+		return targetURL
+	}
+	parsed, err := url.Parse(targetURL)
+	if err != nil {
+		return targetURL
+	}
+	q := parsed.Query()
+	for k, v := range reqQuery {
+		if !q.Has(k) {
+			for _, val := range v {
+				q.Add(k, val)
+			}
+		}
+	}
+	parsed.RawQuery = q.Encode()
+	return parsed.String()
+}
+
+// Redirect handles the public fast redirect path (Cache-First + Async Analytics + Social Crawler Interception + UTM Forwarding).
 func (h *RedirectHandler) Redirect(w http.ResponseWriter, r *http.Request) {
 	code := chi.URLParam(r, "code")
 	if code == "" || code == "favicon.ico" || code == "robots.txt" {
@@ -56,7 +78,6 @@ func (h *RedirectHandler) Redirect(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Intercept Social Crawlers (Twitter, Slack, Facebook, Discord, etc.)
-	// Crawlers receive custom HTML with dynamic OpenGraph & Twitter Card tags
 	if middleware.IsSocialCrawler(r) {
 		fullShortURL := fmt.Sprintf("http://%s/%s", r.Host, code)
 		service.RenderOGCard(w, link, fullShortURL)
@@ -74,10 +95,13 @@ func (h *RedirectHandler) Redirect(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Evaluate geo/device targeting rules — O(n) where n is small rule count
-	finalURL := link.OriginalURL
+	targetURL := link.OriginalURL
 	if matched := service.EvaluateTargetingRules(link.TargetingRules, r); matched != "" {
-		finalURL = matched
+		targetURL = matched
 	}
+
+	// Forward query parameters to destination URL
+	finalURL := forwardQueryParams(targetURL, r.URL.Query())
 
 	// Non-blocking async click dispatch: 0ms overhead on redirect response!
 	if h.analyticsWorker != nil {
@@ -88,12 +112,18 @@ func (h *RedirectHandler) Redirect(w http.ResponseWriter, r *http.Request) {
 			ip = realIP
 		}
 
+		q := r.URL.Query()
 		h.analyticsWorker.Enqueue(domain.ClickEvent{
-			LinkID:    link.ID,
-			ClickedAt: time.Now().UTC(),
-			IP:        ip,
-			UserAgent: r.UserAgent(),
-			Referrer:  r.Referer(),
+			LinkID:      link.ID,
+			ClickedAt:   time.Now().UTC(),
+			IP:          ip,
+			UserAgent:   r.UserAgent(),
+			Referrer:    r.Referer(),
+			UTMSource:   q.Get("utm_source"),
+			UTMMedium:   q.Get("utm_medium"),
+			UTMCampaign: q.Get("utm_campaign"),
+			UTMTerm:     q.Get("utm_term"),
+			UTMContent:  q.Get("utm_content"),
 		})
 	}
 

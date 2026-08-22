@@ -141,15 +141,20 @@ func (w *AnalyticsWorker) processEvent(event domain.ClickEvent) *domain.ClickRec
 	isUnique := w.isUniqueVisitor(event.LinkID, event.IP, event.UserAgent, event.ClickedAt)
 
 	return &domain.ClickRecord{
-		LinkID:     event.LinkID,
-		ClickedAt:  event.ClickedAt,
-		Referrer:   referrer,
-		Country:    loc.Country,
-		City:       loc.City,
-		Browser:    ua.Browser,
-		OS:         ua.OS,
-		DeviceType: ua.DeviceType,
-		IsUnique:   isUnique,
+		LinkID:      event.LinkID,
+		ClickedAt:   event.ClickedAt,
+		Referrer:    referrer,
+		Country:     loc.Country,
+		City:        loc.City,
+		Browser:     ua.Browser,
+		OS:          ua.OS,
+		DeviceType:  ua.DeviceType,
+		UTMSource:   event.UTMSource,
+		UTMMedium:   event.UTMMedium,
+		UTMCampaign: event.UTMCampaign,
+		UTMTerm:     event.UTMTerm,
+		UTMContent:  event.UTMContent,
+		IsUnique:    isUnique,
 	}
 }
 
