@@ -54,6 +54,7 @@ func main() {
 	linkRepo := postgres.NewLinkRepository(dbPool)
 	clickRepo := postgres.NewClickRepository(dbPool)
 	analyticsRepo := postgres.NewAnalyticsRepository(dbPool)
+	domainRepo := postgres.NewDomainRepository(dbPool)
 	cacheRepo := redis.NewCacheRepository(redisClient, cfg.Redis.CacheTTL, cfg.Redis.NegCacheTTL)
 
 	// 4. Initialize Platform Components & Analytics Worker
@@ -74,10 +75,12 @@ func main() {
 	shortenerSvc := service.NewShortenerService(linkRepo, cacheRepo, cfg.Server.BaseURL)
 	redirectSvc := service.NewRedirectService(linkRepo, cacheRepo)
 	analyticsSvc := service.NewAnalyticsService(analyticsRepo, linkRepo)
+	domainSvc := service.NewDomainService(domainRepo)
 
 	// 6. Initialize Route Handlers
 	linkHandler := handler.NewLinkHandler(shortenerSvc)
 	analyticsHandler := handler.NewAnalyticsHandler(analyticsSvc)
+	domainHandler := handler.NewDomainHandler(domainSvc)
 	redirectHandler := handler.NewRedirectHandler(redirectSvc, analyticsWorker)
 
 	r := chi.NewRouter()
@@ -114,6 +117,7 @@ func main() {
 	// Register Management API routes
 	linkHandler.RegisterRoutes(r)
 	analyticsHandler.RegisterRoutes(r)
+	domainHandler.RegisterRoutes(r)
 
 	// Register Hot-Path Public Redirect route (mounted last to avoid route shadow)
 	redirectHandler.RegisterRoutes(r)

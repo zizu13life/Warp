@@ -14,6 +14,7 @@ var (
 	ErrInvalidSlug        = errors.New("invalid slug format: must be 2-64 alphanumeric characters, hyphens or underscores")
 	ErrDomainNotFound     = errors.New("custom domain not found")
 	ErrDomainNotVerified  = errors.New("custom domain is not verified")
+	ErrDomainAlreadyExists = errors.New("domain already registered")
 )
 
 type Link struct {
