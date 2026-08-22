@@ -8,7 +8,7 @@ import (
 )
 
 func TestShortenerService_ValidateDestinationURL(t *testing.T) {
-	svc := NewShortenerService(nil, "http://localhost:8080")
+	svc := NewShortenerService(nil, nil, "http://localhost:8080")
 
 	validURLs := []string{
 		"https://google.com",

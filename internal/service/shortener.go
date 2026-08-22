@@ -12,6 +12,7 @@ import (
 
 	"github.com/distributed-url-shortener/internal/domain"
 	"github.com/distributed-url-shortener/internal/repository/postgres"
+	"github.com/distributed-url-shortener/internal/repository/redis"
 	"github.com/distributed-url-shortener/pkg/base62"
 )
 
@@ -20,14 +21,16 @@ var (
 )
 
 type ShortenerService struct {
-	repo    *postgres.LinkRepository
-	baseURL string
+	repo      *postgres.LinkRepository
+	cacheRepo *redis.CacheRepository
+	baseURL   string
 }
 
-func NewShortenerService(repo *postgres.LinkRepository, baseURL string) *ShortenerService {
+func NewShortenerService(repo *postgres.LinkRepository, cacheRepo *redis.CacheRepository, baseURL string) *ShortenerService {
 	return &ShortenerService{
-		repo:    repo,
-		baseURL: strings.TrimRight(baseURL, "/"),
+		repo:      repo,
+		cacheRepo: cacheRepo,
+		baseURL:   strings.TrimRight(baseURL, "/"),
 	}
 }
 
@@ -191,12 +194,31 @@ func (s *ShortenerService) UpdateLink(ctx context.Context, id int64, req *domain
 		return nil, err
 	}
 	link.ShortURL = fmt.Sprintf("%s/%s", s.baseURL, link.ShortCode)
+
+	// Invalidate Redis cache
+	if s.cacheRepo != nil {
+		_ = s.cacheRepo.InvalidateLink(ctx, link.DomainID, link.ShortCode)
+	}
+
 	return link, nil
 }
 
-// DeleteLink removes a link.
+// DeleteLink removes a link and invalidates cache.
 func (s *ShortenerService) DeleteLink(ctx context.Context, id int64) error {
-	return s.repo.Delete(ctx, id)
+	link, err := s.repo.GetByID(ctx, id)
+	if err != nil {
+		return err
+	}
+
+	if err := s.repo.Delete(ctx, id); err != nil {
+		return err
+	}
+
+	if s.cacheRepo != nil {
+		_ = s.cacheRepo.InvalidateLink(ctx, link.DomainID, link.ShortCode)
+	}
+
+	return nil
 }
 
 // IncrementClicks increments click count.

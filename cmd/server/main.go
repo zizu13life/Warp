@@ -14,6 +14,7 @@ import (
 	"github.com/distributed-url-shortener/internal/config"
 	"github.com/distributed-url-shortener/internal/handler"
 	"github.com/distributed-url-shortener/internal/repository/postgres"
+	"github.com/distributed-url-shortener/internal/repository/redis"
 	"github.com/distributed-url-shortener/internal/service"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
@@ -33,20 +34,32 @@ func main() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	// Initialize Database Pool
+	// 1. Initialize PostgreSQL Pool
 	dbPool, err := postgres.NewPool(ctx, &cfg.Database)
 	if err != nil {
 		log.Fatalf("Failed to initialize database pool: %v", err)
 	}
 	defer dbPool.Close()
 
-	// Initialize Repositories and Services
-	linkRepo := postgres.NewLinkRepository(dbPool)
-	shortenerSvc := service.NewShortenerService(linkRepo, cfg.Server.BaseURL)
+	// 2. Initialize Redis Client
+	redisClient := redis.NewClient(ctx, &cfg.Redis)
+	defer func() {
+		if redisClient != nil {
+			_ = redisClient.Close()
+		}
+	}()
 
-	// Initialize Handlers
+	// 3. Initialize Repositories
+	linkRepo := postgres.NewLinkRepository(dbPool)
+	cacheRepo := redis.NewCacheRepository(redisClient, cfg.Redis.CacheTTL, cfg.Redis.NegCacheTTL)
+
+	// 4. Initialize Core Services
+	shortenerSvc := service.NewShortenerService(linkRepo, cacheRepo, cfg.Server.BaseURL)
+	redirectSvc := service.NewRedirectService(linkRepo, cacheRepo)
+
+	// 5. Initialize Route Handlers
 	linkHandler := handler.NewLinkHandler(shortenerSvc)
-	redirectHandler := handler.NewRedirectHandler(shortenerSvc)
+	redirectHandler := handler.NewRedirectHandler(redirectSvc, shortenerSvc)
 
 	r := chi.NewRouter()
 

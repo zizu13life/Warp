@@ -1,0 +1,134 @@
+package redis
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/distributed-url-shortener/internal/domain"
+	"github.com/redis/go-redis/v9"
+)
+
+type CachedLink struct {
+	ID          int64      `json:"id"`
+	DomainID    *int64     `json:"domain_id,omitempty"`
+	ShortCode   string     `json:"short_code"`
+	OriginalURL string     `json:"original_url"`
+	IsActive    bool       `json:"is_active"`
+	ExpiresAt   *time.Time `json:"expires_at,omitempty"`
+	IsNotFound  bool       `json:"is_not_found,omitempty"` // Negative cache indicator
+}
+
+type CacheRepository struct {
+	client      *redis.Client
+	defaultTTL  time.Duration
+	negCacheTTL time.Duration
+}
+
+func NewCacheRepository(client *redis.Client, defaultTTL, negCacheTTL time.Duration) *CacheRepository {
+	return &CacheRepository{
+		client:      client,
+		defaultTTL:  defaultTTL,
+		negCacheTTL: negCacheTTL,
+	}
+}
+
+// buildKey builds a namespaced Redis key for domain + short_code.
+func (r *CacheRepository) buildKey(domainID *int64, shortCode string) string {
+	if domainID != nil {
+		return fmt.Sprintf("link:dom_%d:%s", *domainID, shortCode)
+	}
+	return fmt.Sprintf("link:default:%s", shortCode)
+}
+
+// GetLink retrieves a cached link from Redis.
+// Returns (nil, nil) on a cache miss, or (nil, err) if Redis is unavailable.
+func (r *CacheRepository) GetLink(ctx context.Context, domainID *int64, shortCode string) (*CachedLink, error) {
+	if r.client == nil {
+		return nil, errors.New("redis client unavailable")
+	}
+
+	key := r.buildKey(domainID, shortCode)
+	val, err := r.client.Get(ctx, key).Result()
+	if err != nil {
+		if errors.Is(err, redis.Nil) {
+			return nil, nil // Cache miss
+		}
+		return nil, err // Redis error / timeout
+	}
+
+	var cached CachedLink
+	if err := json.Unmarshal([]byte(val), &cached); err != nil {
+		return nil, err
+	}
+
+	return &cached, nil
+}
+
+// SetLink caches an active link in Redis with TTL.
+func (r *CacheRepository) SetLink(ctx context.Context, domainID *int64, link *domain.Link) error {
+	if r.client == nil {
+		return nil
+	}
+
+	cached := CachedLink{
+		ID:          link.ID,
+		DomainID:    link.DomainID,
+		ShortCode:   link.ShortCode,
+		OriginalURL: link.OriginalURL,
+		IsActive:    link.IsActive,
+		ExpiresAt:   link.ExpiresAt,
+		IsNotFound:  false,
+	}
+
+	data, err := json.Marshal(cached)
+	if err != nil {
+		return err
+	}
+
+	ttl := r.defaultTTL
+	if link.ExpiresAt != nil {
+		remaining := time.Until(*link.ExpiresAt)
+		if remaining <= 0 {
+			return nil // Already expired, do not cache
+		}
+		if remaining < ttl {
+			ttl = remaining
+		}
+	}
+
+	key := r.buildKey(domainID, link.ShortCode)
+	return r.client.Set(ctx, key, string(data), ttl).Err()
+}
+
+// SetNegativeCache stores a negative cache marker to prevent PostgreSQL cache penetration.
+func (r *CacheRepository) SetNegativeCache(ctx context.Context, domainID *int64, shortCode string) error {
+	if r.client == nil {
+		return nil
+	}
+
+	cached := CachedLink{
+		ShortCode:  shortCode,
+		IsNotFound: true,
+	}
+
+	data, err := json.Marshal(cached)
+	if err != nil {
+		return err
+	}
+
+	key := r.buildKey(domainID, shortCode)
+	return r.client.Set(ctx, key, string(data), r.negCacheTTL).Err()
+}
+
+// InvalidateLink purges the link's cache entry when updated or deleted.
+func (r *CacheRepository) InvalidateLink(ctx context.Context, domainID *int64, shortCode string) error {
+	if r.client == nil {
+		return nil
+	}
+
+	key := r.buildKey(domainID, shortCode)
+	return r.client.Del(ctx, key).Err()
+}
