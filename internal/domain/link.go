@@ -1,0 +1,46 @@
+package domain
+
+import (
+	"errors"
+	"time"
+)
+
+var (
+	ErrLinkNotFound       = errors.New("short link not found")
+	ErrLinkExpired        = errors.New("short link has expired")
+	ErrLinkInactive       = errors.New("short link is disabled")
+	ErrInvalidURL         = errors.New("invalid or disallowed destination URL")
+	ErrSlugAlreadyExists  = errors.New("custom slug is already in use for this domain")
+	ErrInvalidSlug        = errors.New("invalid slug format: must be 2-64 alphanumeric characters, hyphens or underscores")
+	ErrDomainNotFound     = errors.New("custom domain not found")
+	ErrDomainNotVerified  = errors.New("custom domain is not verified")
+)
+
+type Link struct {
+	ID          int64      `json:"id"`
+	DomainID    *int64     `json:"domain_id,omitempty"`
+	ShortCode   string     `json:"short_code"`
+	ShortURL    string     `json:"short_url,omitempty"`
+	OriginalURL string     `json:"original_url"`
+	Title       *string    `json:"title,omitempty"`
+	IsActive    bool       `json:"is_active"`
+	ClicksCount int64      `json:"clicks_count"`
+	ExpiresAt   *time.Time `json:"expires_at,omitempty"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+}
+
+type CreateLinkRequest struct {
+	OriginalURL string     `json:"original_url"`
+	CustomSlug  string     `json:"custom_slug,omitempty"`
+	DomainID    *int64     `json:"domain_id,omitempty"`
+	Title       *string    `json:"title,omitempty"`
+	ExpiresAt   *time.Time `json:"expires_at,omitempty"`
+}
+
+type UpdateLinkRequest struct {
+	OriginalURL *string    `json:"original_url,omitempty"`
+	Title       *string    `json:"title,omitempty"`
+	IsActive    *bool      `json:"is_active,omitempty"`
+	ExpiresAt   *time.Time `json:"expires_at,omitempty"`
+}

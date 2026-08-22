@@ -12,6 +12,9 @@ import (
 	"time"
 
 	"github.com/distributed-url-shortener/internal/config"
+	"github.com/distributed-url-shortener/internal/handler"
+	"github.com/distributed-url-shortener/internal/repository/postgres"
+	"github.com/distributed-url-shortener/internal/service"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
@@ -27,6 +30,24 @@ func main() {
 	cfg := config.Load()
 	log.Printf("Starting Distributed URL Shortener in [%s] mode...", cfg.Server.Environment)
 
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	// Initialize Database Pool
+	dbPool, err := postgres.NewPool(ctx, &cfg.Database)
+	if err != nil {
+		log.Fatalf("Failed to initialize database pool: %v", err)
+	}
+	defer dbPool.Close()
+
+	// Initialize Repositories and Services
+	linkRepo := postgres.NewLinkRepository(dbPool)
+	shortenerSvc := service.NewShortenerService(linkRepo, cfg.Server.BaseURL)
+
+	// Initialize Handlers
+	linkHandler := handler.NewLinkHandler(shortenerSvc)
+	redirectHandler := handler.NewRedirectHandler(shortenerSvc)
+
 	r := chi.NewRouter()
 
 	// Base Middlewares
@@ -36,7 +57,7 @@ func main() {
 	r.Use(middleware.Recoverer)
 	r.Use(middleware.Timeout(60 * time.Second))
 
-	// CORS Configuration for React Frontend
+	// CORS Configuration
 	r.Use(cors.Handler(cors.Options{
 		AllowedOrigins:   []string{"https://*", "http://*"},
 		AllowedMethods:   []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
@@ -57,6 +78,12 @@ func main() {
 		w.WriteHeader(http.StatusOK)
 		_ = json.NewEncoder(w).Encode(resp)
 	})
+
+	// Register Management API routes
+	linkHandler.RegisterRoutes(r)
+
+	// Register Hot-Path Public Redirect route (mounted last to avoid route shadow)
+	redirectHandler.RegisterRoutes(r)
 
 	serverAddr := fmt.Sprintf("%s:%s", cfg.Server.Host, cfg.Server.Port)
 	srv := &http.Server{
@@ -83,10 +110,10 @@ func main() {
 		log.Fatalf("Error starting server: %v", err)
 	case sig := <-shutdown:
 		log.Printf("Received signal %v. Initiating graceful shutdown...", sig)
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
+		shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer shutdownCancel()
 
-		if err := srv.Shutdown(ctx); err != nil {
+		if err := srv.Shutdown(shutdownCtx); err != nil {
 			_ = srv.Close()
 			log.Fatalf("Could not stop server gracefully: %v", err)
 		}

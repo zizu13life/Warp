@@ -1,0 +1,205 @@
+package service
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net"
+	"net/url"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/distributed-url-shortener/internal/domain"
+	"github.com/distributed-url-shortener/internal/repository/postgres"
+	"github.com/distributed-url-shortener/pkg/base62"
+)
+
+var (
+	validSlugRegex = regexp.MustCompile(`^[a-zA-Z0-9_-]{2,64}$`)
+)
+
+type ShortenerService struct {
+	repo    *postgres.LinkRepository
+	baseURL string
+}
+
+func NewShortenerService(repo *postgres.LinkRepository, baseURL string) *ShortenerService {
+	return &ShortenerService{
+		repo:    repo,
+		baseURL: strings.TrimRight(baseURL, "/"),
+	}
+}
+
+// ValidateDestinationURL checks whether the URL has a valid scheme and is not a private IP / loopback.
+func (s *ShortenerService) ValidateDestinationURL(rawURL string) error {
+	if len(rawURL) < 3 || len(rawURL) > 4096 {
+		return errors.New("URL length must be between 3 and 4096 characters")
+	}
+
+	parsed, err := url.ParseRequestURI(rawURL)
+	if err != nil {
+		return domain.ErrInvalidURL
+	}
+
+	scheme := strings.ToLower(parsed.Scheme)
+	if scheme != "http" && scheme != "https" {
+		return fmt.Errorf("%w: only http and https protocols are permitted", domain.ErrInvalidURL)
+	}
+
+	host := parsed.Hostname()
+	if host == "" {
+		return domain.ErrInvalidURL
+	}
+
+	// Block loopback and local targets
+	if host == "localhost" || strings.HasSuffix(host, ".local") || strings.HasSuffix(host, ".internal") {
+		return fmt.Errorf("%w: internal hosts are forbidden", domain.ErrInvalidURL)
+	}
+
+	ip := net.ParseIP(host)
+	if ip != nil {
+		if ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsUnspecified() {
+			return fmt.Errorf("%w: private IP destinations are forbidden", domain.ErrInvalidURL)
+		}
+	}
+
+	return nil
+}
+
+// CreateLink handles short code generation, collision retry, and database insertion.
+func (s *ShortenerService) CreateLink(ctx context.Context, req *domain.CreateLinkRequest) (*domain.Link, error) {
+	if err := s.ValidateDestinationURL(req.OriginalURL); err != nil {
+		return nil, err
+	}
+
+	var shortCode string
+	isCustom := false
+
+	if req.CustomSlug != "" {
+		trimmedSlug := strings.TrimSpace(req.CustomSlug)
+		if !validSlugRegex.MatchString(trimmedSlug) {
+			return nil, domain.ErrInvalidSlug
+		}
+		shortCode = trimmedSlug
+		isCustom = true
+	}
+
+	link := &domain.Link{
+		DomainID:    req.DomainID,
+		OriginalURL: req.OriginalURL,
+		Title:       req.Title,
+		IsActive:    true,
+		ExpiresAt:   req.ExpiresAt,
+	}
+
+	if isCustom {
+		link.ShortCode = shortCode
+		if err := s.repo.Create(ctx, link); err != nil {
+			return nil, err
+		}
+	} else {
+		// Attempt random generation with collision retry up to 3 times
+		maxRetries := 3
+		var lastErr error
+		for i := 0; i < maxRetries; i++ {
+			code, err := base62.GenerateRandom(7)
+			if err != nil {
+				return nil, err
+			}
+			link.ShortCode = code
+			err = s.repo.Create(ctx, link)
+			if err == nil {
+				lastErr = nil
+				break
+			}
+			if errors.Is(err, domain.ErrSlugAlreadyExists) {
+				lastErr = err
+				continue // Retry with a new random token
+			}
+			return nil, err
+		}
+
+		if lastErr != nil {
+			return nil, fmt.Errorf("failed to generate unique short code after %d attempts: %w", maxRetries, lastErr)
+		}
+	}
+
+	link.ShortURL = fmt.Sprintf("%s/%s", s.baseURL, link.ShortCode)
+	return link, nil
+}
+
+// ResolveLink looks up a short link for redirection and validates its status.
+func (s *ShortenerService) ResolveLink(ctx context.Context, domainID *int64, shortCode string) (*domain.Link, error) {
+	link, err := s.repo.GetByCode(ctx, domainID, shortCode)
+	if err != nil {
+		return nil, err
+	}
+
+	if !link.IsActive {
+		return nil, domain.ErrLinkInactive
+	}
+
+	if link.ExpiresAt != nil && link.ExpiresAt.Before(time.Now().UTC()) {
+		return nil, domain.ErrLinkExpired
+	}
+
+	return link, nil
+}
+
+// GetLink fetches link by ID and adds full ShortURL.
+func (s *ShortenerService) GetLink(ctx context.Context, id int64) (*domain.Link, error) {
+	link, err := s.repo.GetByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	link.ShortURL = fmt.Sprintf("%s/%s", s.baseURL, link.ShortCode)
+	return link, nil
+}
+
+// ListLinks fetches paginated links.
+func (s *ShortenerService) ListLinks(ctx context.Context, domainID *int64, page, limit int) ([]*domain.Link, int64, error) {
+	if page < 1 {
+		page = 1
+	}
+	if limit < 1 || limit > 100 {
+		limit = 20
+	}
+	offset := (page - 1) * limit
+
+	links, total, err := s.repo.List(ctx, domainID, offset, limit)
+	if err != nil {
+		return nil, 0, err
+	}
+
+	for _, l := range links {
+		l.ShortURL = fmt.Sprintf("%s/%s", s.baseURL, l.ShortCode)
+	}
+
+	return links, total, nil
+}
+
+// UpdateLink modifies an existing link.
+func (s *ShortenerService) UpdateLink(ctx context.Context, id int64, req *domain.UpdateLinkRequest) (*domain.Link, error) {
+	if req.OriginalURL != nil {
+		if err := s.ValidateDestinationURL(*req.OriginalURL); err != nil {
+			return nil, err
+		}
+	}
+	link, err := s.repo.Update(ctx, id, req)
+	if err != nil {
+		return nil, err
+	}
+	link.ShortURL = fmt.Sprintf("%s/%s", s.baseURL, link.ShortCode)
+	return link, nil
+}
+
+// DeleteLink removes a link.
+func (s *ShortenerService) DeleteLink(ctx context.Context, id int64) error {
+	return s.repo.Delete(ctx, id)
+}
+
+// IncrementClicks increments click count.
+func (s *ShortenerService) IncrementClicks(ctx context.Context, id int64) error {
+	return s.repo.IncrementClicks(ctx, id)
+}

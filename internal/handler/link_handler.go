@@ -1,0 +1,155 @@
+package handler
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strconv"
+
+	"github.com/distributed-url-shortener/internal/domain"
+	"github.com/distributed-url-shortener/internal/service"
+	"github.com/go-chi/chi/v5"
+)
+
+type LinkHandler struct {
+	shortener *service.ShortenerService
+}
+
+func NewLinkHandler(shortener *service.ShortenerService) *LinkHandler {
+	return &LinkHandler{shortener: shortener}
+}
+
+func (h *LinkHandler) RegisterRoutes(r chi.Router) {
+	r.Route("/api/v1/links", func(r chi.Router) {
+		r.Post("/", h.CreateLink)
+		r.Get("/", h.ListLinks)
+		r.Get("/{id}", h.GetLink)
+		r.Patch("/{id}", h.UpdateLink)
+		r.Delete("/{id}", h.DeleteLink)
+	})
+}
+
+// CreateLink creates a new short link.
+func (h *LinkHandler) CreateLink(w http.ResponseWriter, r *http.Request) {
+	var req domain.CreateLinkRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		respondJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid request body format"})
+		return
+	}
+
+	link, err := h.shortener.CreateLink(r.Context(), &req)
+	if err != nil {
+		if errors.Is(err, domain.ErrInvalidURL) || errors.Is(err, domain.ErrInvalidSlug) {
+			respondJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+			return
+		}
+		if errors.Is(err, domain.ErrSlugAlreadyExists) {
+			respondJSON(w, http.StatusConflict, map[string]string{"error": "The specified custom slug is already taken"})
+			return
+		}
+		respondJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+
+	respondJSON(w, http.StatusCreated, link)
+}
+
+// ListLinks returns paginated links.
+func (h *LinkHandler) ListLinks(w http.ResponseWriter, r *http.Request) {
+	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+
+	links, total, err := h.shortener.ListLinks(r.Context(), nil, page, limit)
+	if err != nil {
+		respondJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+
+	respondJSON(w, http.StatusOK, map[string]interface{}{
+		"data":  links,
+		"total": total,
+		"page":  page,
+		"limit": limit,
+	})
+}
+
+// GetLink returns a link by ID.
+func (h *LinkHandler) GetLink(w http.ResponseWriter, r *http.Request) {
+	idStr := chi.URLParam(r, "id")
+	id, err := strconv.ParseInt(idStr, 10, 64)
+	if err != nil {
+		respondJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid link ID"})
+		return
+	}
+
+	link, err := h.shortener.GetLink(r.Context(), id)
+	if err != nil {
+		if errors.Is(err, domain.ErrLinkNotFound) {
+			respondJSON(w, http.StatusNotFound, map[string]string{"error": "Link not found"})
+			return
+		}
+		respondJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+
+	respondJSON(w, http.StatusOK, link)
+}
+
+// UpdateLink updates a link.
+func (h *LinkHandler) UpdateLink(w http.ResponseWriter, r *http.Request) {
+	idStr := chi.URLParam(r, "id")
+	id, err := strconv.ParseInt(idStr, 10, 64)
+	if err != nil {
+		respondJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid link ID"})
+		return
+	}
+
+	var req domain.UpdateLinkRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		respondJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid request body format"})
+		return
+	}
+
+	link, err := h.shortener.UpdateLink(r.Context(), id, &req)
+	if err != nil {
+		if errors.Is(err, domain.ErrLinkNotFound) {
+			respondJSON(w, http.StatusNotFound, map[string]string{"error": "Link not found"})
+			return
+		}
+		if errors.Is(err, domain.ErrInvalidURL) {
+			respondJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+			return
+		}
+		respondJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+
+	respondJSON(w, http.StatusOK, link)
+}
+
+// DeleteLink removes a link.
+func (h *LinkHandler) DeleteLink(w http.ResponseWriter, r *http.Request) {
+	idStr := chi.URLParam(r, "id")
+	id, err := strconv.ParseInt(idStr, 10, 64)
+	if err != nil {
+		respondJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid link ID"})
+		return
+	}
+
+	if err := h.shortener.DeleteLink(r.Context(), id); err != nil {
+		if errors.Is(err, domain.ErrLinkNotFound) {
+			respondJSON(w, http.StatusNotFound, map[string]string{"error": "Link not found"})
+			return
+		}
+		respondJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func respondJSON(w http.ResponseWriter, statusCode int, data interface{}) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(statusCode)
+	_ = json.NewEncoder(w).Encode(data)
+}
