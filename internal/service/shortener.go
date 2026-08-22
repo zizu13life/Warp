@@ -117,6 +117,9 @@ func (s *ShortenerService) CreateLink(ctx context.Context, req *domain.CreateLin
 		IsActive:       true,
 		ExpiredURL:     req.ExpiredURL,
 		TargetingRules: req.TargetingRules,
+		OGTitle:        req.OGTitle,
+		OGDescription:  req.OGDescription,
+		OGImage:        req.OGImage,
 		ExpiresAt:      req.ExpiresAt,
 	}
 
