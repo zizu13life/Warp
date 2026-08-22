@@ -3,10 +3,10 @@ import { NavLink } from 'react-router-dom';
 import { cn } from '../lib/utils';
 
 const navItems = [
-  { to: '/',          label: 'Links',     icon: Link2,     shortcut: 'L' },
+  { to: '/', label: 'Links', icon: Link2, shortcut: 'L' },
   { to: '/analytics', label: 'Analytics', icon: BarChart3, shortcut: 'A' },
-  { to: '/domains',   label: 'Domains',   icon: Globe,     shortcut: 'D' },
-  { to: '/settings',  label: 'Settings',  icon: Settings,  shortcut: 'S' },
+  { to: '/domains', label: 'Domains', icon: Globe, shortcut: 'D' },
+  { to: '/settings', label: 'Settings', icon: Settings, shortcut: 'S' },
 ];
 
 export default function Sidebar() {
@@ -27,8 +27,8 @@ export default function Sidebar() {
           <Zap style={{ width: 13, height: 13, color: '#fff', strokeWidth: 2.25 }} />
         </div>
         <div className="min-w-0">
-          <div className="font-bold text-xs tracking-tight" style={{ color: 'var(--color-foreground)' }}>
-            Warp Shortener
+          <div className="font-bold text-sm tracking-wider" style={{ color: 'var(--color-foreground)' }}>
+            Warp
           </div>
         </div>
       </div>
