@@ -82,6 +82,7 @@ func main() {
 	linkHandler := handler.NewLinkHandler(shortenerSvc)
 	analyticsHandler := handler.NewAnalyticsHandler(analyticsSvc)
 	domainHandler := handler.NewDomainHandler(domainSvc)
+	qrHandler := handler.NewQRHandler(shortenerSvc)
 	redirectHandler := handler.NewRedirectHandler(redirectSvc, analyticsWorker)
 
 	r := chi.NewRouter()
@@ -127,6 +128,7 @@ func main() {
 		linkHandler.RegisterRoutes(r)
 		analyticsHandler.RegisterRoutes(r)
 		domainHandler.RegisterRoutes(r)
+		qrHandler.RegisterRoutes(r)
 	})
 
 	// Register Hot-Path Public Redirect route (mounted last to avoid route shadow)
