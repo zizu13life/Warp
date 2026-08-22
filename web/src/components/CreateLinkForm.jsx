@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createLink } from '../lib/api';
-import { ArrowRight, Link2, ChevronDown, ChevronUp, Loader2, QrCode, Copy, Check, ExternalLink, Lock, Globe2, Share2 } from 'lucide-react';
+import { ArrowRight, Link2, ChevronDown, ChevronUp, Loader2, QrCode, Copy, Check, ExternalLink, Lock, Globe2, Share2, Target } from 'lucide-react';
 import TargetingRulesEditor from './TargetingRulesEditor';
 import SocialPreviewCard from './SocialPreviewCard';
+import UTMBuilder from './UTMBuilder';
 import { cn } from '../lib/utils';
 
 export default function CreateLinkForm({ domains = [] }) {
@@ -82,7 +83,7 @@ export default function CreateLinkForm({ domains = [] }) {
             Shorten a Link
           </h2>
           <p className="text-xs mt-0.5" style={{ color: 'var(--color-foreground-muted)' }}>
-            Sub-5ms edge redirects, geo/device smart routing, OpenGraph previews, and password protection.
+            Sub-5ms edge redirects, geo/device smart routing, UTM attribution, OpenGraph previews, and password protection.
           </p>
         </div>
 
@@ -190,6 +191,18 @@ export default function CreateLinkForm({ domains = [] }) {
                   }}
                 >
                   General & Security
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('utm')}
+                  className="text-xs px-3 py-1.5 rounded-md font-medium flex items-center gap-1 transition-all"
+                  style={{
+                    background: activeTab === 'utm' ? 'var(--color-surface-overlay)' : 'transparent',
+                    color: activeTab === 'utm' ? 'var(--color-foreground)' : 'var(--color-foreground-muted)',
+                  }}
+                >
+                  <Target style={{ width: 12, height: 12, strokeWidth: 1.75 }} />
+                  UTM Builder
                 </button>
                 <button
                   type="button"
@@ -301,14 +314,21 @@ export default function CreateLinkForm({ domains = [] }) {
                 </div>
               )}
 
-              {/* Tab 2: Smart Targeting */}
+              {/* Tab 2: UTM Campaign Builder */}
+              {activeTab === 'utm' && (
+                <div className="animate-fadeIn">
+                  <UTMBuilder baseUrl={url} onUrlChange={setUrl} />
+                </div>
+              )}
+
+              {/* Tab 3: Smart Targeting */}
               {activeTab === 'targeting' && (
                 <div className="animate-fadeIn">
                   <TargetingRulesEditor rules={targetingRules} onChange={setTargetingRules} />
                 </div>
               )}
 
-              {/* Tab 3: OpenGraph Social Previews */}
+              {/* Tab 4: OpenGraph Social Previews */}
               {activeTab === 'opengraph' && (
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 animate-fadeIn">
                   <div className="space-y-3">
