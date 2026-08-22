@@ -8,6 +8,7 @@ import LinksPage    from './pages/LinksPage';
 import AnalyticsPage from './pages/AnalyticsPage';
 import DomainsPage  from './pages/DomainsPage';
 import SettingsPage from './pages/SettingsPage';
+import UnlockPage   from './pages/UnlockPage';
 
 const qc = new QueryClient({
   defaultOptions: {
@@ -67,7 +68,12 @@ export default function App() {
   return (
     <QueryClientProvider client={qc}>
       <BrowserRouter>
-        <MainLayout />
+        <Routes>
+          {/* Standalone unlock page — no sidebar/header */}
+          <Route path="/unlock/:code" element={<UnlockPage />} />
+          {/* Main dashboard layout */}
+          <Route path="/*" element={<MainLayout />} />
+        </Routes>
       </BrowserRouter>
     </QueryClientProvider>
   );
