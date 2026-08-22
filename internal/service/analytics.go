@@ -20,7 +20,7 @@ func NewAnalyticsService(analyticsRepo *postgres.AnalyticsRepository, linkRepo *
 	}
 }
 
-// GetLinkAnalytics returns a full analytics summary for a link ID.
+// GetLinkAnalytics returns a full analytics summary for a link ID including UTM metrics.
 func (s *AnalyticsService) GetLinkAnalytics(ctx context.Context, linkID int64, periodDays int) (*domain.AnalyticsSummary, error) {
 	// Verify the link exists
 	if _, err := s.linkRepo.GetByID(ctx, linkID); err != nil {
@@ -66,6 +66,21 @@ func (s *AnalyticsService) GetLinkAnalytics(ctx context.Context, linkID int64, p
 		return nil, err
 	}
 
+	campaigns, err := s.analyticsRepo.GetUTMCampaigns(ctx, linkID, 10)
+	if err != nil {
+		return nil, err
+	}
+
+	sources, err := s.analyticsRepo.GetUTMSources(ctx, linkID, 10)
+	if err != nil {
+		return nil, err
+	}
+
+	mediums, err := s.analyticsRepo.GetUTMMediums(ctx, linkID, 10)
+	if err != nil {
+		return nil, err
+	}
+
 	return &domain.AnalyticsSummary{
 		TotalClicks:    total,
 		UniqueVisitors: unique,
@@ -75,5 +90,8 @@ func (s *AnalyticsService) GetLinkAnalytics(ctx context.Context, linkID int64, p
 		Devices:        devices,
 		Browsers:       browsers,
 		OS:             osStats,
+		Campaigns:      campaigns,
+		Sources:        sources,
+		Mediums:        mediums,
 	}, nil
 }
