@@ -78,7 +78,7 @@ export default function CreateLinkForm({ domains = [] }) {
               <Link2
                 style={{
                   position: 'absolute',
-                  left: 12,
+                  left: 13,
                   top: '50%',
                   transform: 'translateY(-50%)',
                   width: 15,
@@ -91,8 +91,8 @@ export default function CreateLinkForm({ domains = [] }) {
               <input
                 type="url"
                 required
-                className="input pl-9 font-mono text-xs"
-                style={{ height: '44px' }}
+                className="input font-mono text-xs"
+                style={{ height: '44px', paddingLeft: '38px' }}
                 placeholder="https://your-long-url.com/destination/page"
                 value={url}
                 onChange={e => setUrl(e.target.value)}
@@ -100,8 +100,12 @@ export default function CreateLinkForm({ domains = [] }) {
             </div>
             <button
               type="submit"
-              className="btn btn-primary btn-lg flex items-center gap-2"
-              style={{ height: '44px' }}
+              className="btn btn-primary btn-lg flex items-center gap-1.5"
+              style={{
+                height: '44px',
+                transition: 'background-color 150ms ease',
+                boxShadow: 'none',
+              }}
               disabled={mutation.isPending}
             >
               {mutation.isPending ? (
@@ -109,7 +113,6 @@ export default function CreateLinkForm({ domains = [] }) {
               ) : (
                 <>
                   <span>Shorten</span>
-                  <span className="kbd text-[10px] opacity-75 hidden sm:inline" style={{ background: 'rgba(255, 255, 255, 0.15)', borderColor: 'rgba(255, 255, 255, 0.25)', color: '#fff' }}>↵</span>
                   <ArrowRight style={{ width: 14, height: 14, strokeWidth: 2 }} />
                 </>
               )}

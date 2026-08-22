@@ -2,9 +2,8 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { listLinks } from '../lib/api';
 import AnalyticsPanel from '../components/AnalyticsPanel';
+import CustomSelectDropdown from '../components/CustomSelectDropdown';
 import { useSearchParams } from 'react-router-dom';
-import { ChevronDown } from 'lucide-react';
-import { truncate } from '../lib/utils';
 
 const PERIOD_OPTIONS = [
   { label: '7 days', value: 7 },
@@ -25,6 +24,14 @@ export default function AnalyticsPage() {
 
   const links = linksData?.data ?? [];
 
+  const handleLinkSelect = (id) => {
+    if (id) {
+      setSearchParams({ id: String(id) });
+    } else {
+      setSearchParams({});
+    }
+  };
+
   return (
     <div className="space-y-6 animate-fadeIn">
       <div>
@@ -36,52 +43,27 @@ export default function AnalyticsPage() {
 
       {/* Controls */}
       <div className="flex flex-wrap items-center gap-3">
-        {/* Link selector */}
-        <div className="relative">
-          <select
-            className="input pr-8 appearance-none text-xs"
-            style={{ width: '280px', height: '36px', cursor: 'pointer' }}
-            value={selectedId ?? ''}
-            onChange={e => {
-              const val = e.target.value;
-              if (val) setSearchParams({ id: val });
-              else setSearchParams({});
-            }}
-          >
-            <option value="">— Select a link to inspect —</option>
-            {links.map(l => (
-              <option key={l.id} value={l.id}>
-                {l.title || l.short_code} · {truncate(l.original_url, 28)}
-              </option>
-            ))}
-          </select>
-          <ChevronDown
-            style={{
-              position: 'absolute',
-              right: 10,
-              top: '50%',
-              transform: 'translateY(-50%)',
-              width: 13,
-              height: 13,
-              strokeWidth: 1.75,
-              color: 'var(--color-foreground-muted)',
-              pointerEvents: 'none',
-            }}
-          />
-        </div>
+        {/* Custom Select Dropdown */}
+        <CustomSelectDropdown
+          options={links}
+          value={selectedId}
+          onChange={handleLinkSelect}
+          placeholder="Select a link to inspect"
+        />
 
         {/* Period Selector Tabs */}
         <div
           className="flex items-center gap-1 rounded-lg p-0.5"
-          style={{ background: 'var(--color-surface-raised)', border: '1px solid var(--color-border)' }}
+          style={{ background: 'var(--color-surface-raised)', border: '1px solid var(--color-border)', height: '38px' }}
         >
-          {PERIOD_OPTIONS.map(opt => (
+          {PERIOD_OPTIONS.map((opt) => (
             <button
               key={opt.value}
-              className="px-2.5 py-1 rounded-md text-xs font-medium transition-all"
-              style={period === opt.value
-                ? { background: 'var(--color-primary)', color: '#fff', boxShadow: '0 1px 2px rgba(0,0,0,0.3)' }
-                : { color: 'var(--color-foreground-muted)' }
+              className="px-3 py-1 rounded-md text-xs font-medium transition-all h-full"
+              style={
+                period === opt.value
+                  ? { background: 'var(--color-primary)', color: '#fff', boxShadow: '0 1px 2px rgba(0,0,0,0.3)' }
+                  : { color: 'var(--color-foreground-muted)' }
               }
               onClick={() => setPeriod(opt.value)}
             >
@@ -91,7 +73,7 @@ export default function AnalyticsPage() {
         </div>
       </div>
 
-      {/* Panel */}
+      {/* Analytics Panel */}
       <AnalyticsPanel linkId={selectedId} period={period} />
     </div>
   );
