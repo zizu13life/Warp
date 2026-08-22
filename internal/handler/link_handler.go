@@ -1,11 +1,14 @@
 package handler
 
 import (
+	"encoding/csv"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
+	"time"
 
 	"github.com/distributed-url-shortener/internal/domain"
 	"github.com/distributed-url-shortener/internal/service"
@@ -24,6 +27,7 @@ func (h *LinkHandler) RegisterRoutes(r chi.Router) {
 	r.Route("/api/v1/links", func(r chi.Router) {
 		r.Post("/", h.CreateLink)
 		r.Post("/bulk", h.BulkCreateLinks)
+		r.Get("/export", h.ExportLinksCSV)
 		r.Get("/", h.ListLinks)
 		r.Get("/{id}", h.GetLink)
 		r.Patch("/{id}", h.UpdateLink)
@@ -80,6 +84,54 @@ func (h *LinkHandler) BulkCreateLinks(w http.ResponseWriter, r *http.Request) {
 	}
 
 	respondJSON(w, http.StatusCreated, domain.BulkCreateLinkResponse{Links: links})
+}
+
+// ExportLinksCSV streams all matching links as a downloadable CSV.
+func (h *LinkHandler) ExportLinksCSV(w http.ResponseWriter, r *http.Request) {
+	tag := r.URL.Query().Get("tag")
+	search := r.URL.Query().Get("search")
+
+	links, _, err := h.shortener.ListLinks(r.Context(), nil, tag, search, 1, 5000)
+	if err != nil {
+		respondJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/csv")
+	w.Header().Set("Content-Disposition", "attachment; filename=\"warp-links-export.csv\"")
+
+	writer := csv.NewWriter(w)
+	defer writer.Flush()
+
+	_ = writer.Write([]string{
+		"ID", "Short Code", "Short URL", "Destination URL", "Title",
+		"Clicks", "Password Protected", "Expired Fallback URL", "Tags", "Created At",
+	})
+
+	for _, l := range links {
+		title := ""
+		if l.Title != nil {
+			title = *l.Title
+		}
+		expiredURL := ""
+		if l.ExpiredURL != nil {
+			expiredURL = *l.ExpiredURL
+		}
+		tagsStr := strings.Join(l.Tags, "; ")
+
+		_ = writer.Write([]string{
+			strconv.FormatInt(l.ID, 10),
+			l.ShortCode,
+			l.ShortURL,
+			l.OriginalURL,
+			title,
+			strconv.FormatInt(l.ClicksCount, 10),
+			strconv.FormatBool(l.IsPasswordProtected),
+			expiredURL,
+			tagsStr,
+			l.CreatedAt.Format(time.RFC3339),
+		})
+	}
 }
 
 // UnlockLink verifies password for a protected link and sets 24h unlock cookie.
