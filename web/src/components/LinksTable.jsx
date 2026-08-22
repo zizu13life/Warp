@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { deleteLink, updateLink, getQRCodeUrl } from '../lib/api';
-import { BarChart3, Copy, Trash2, ToggleLeft, ToggleRight, QrCode, ExternalLink, Check, Link2 } from 'lucide-react';
+import { BarChart3, Copy, Trash2, ToggleLeft, ToggleRight, QrCode, ExternalLink, Check, Link2, Lock, Globe2 } from 'lucide-react';
 import { cn, formatNumber, relativeTime, truncate } from '../lib/utils';
 import { useNavigate } from 'react-router-dom';
 
@@ -50,8 +50,30 @@ function LinkRow({ link, onDelete }) {
             {link.short_url}
             <ExternalLink style={{ width: 11, height: 11, strokeWidth: 1.75, opacity: 0.6 }} />
           </a>
-          <div className="text-[11px] truncate max-w-xs" style={{ color: 'var(--color-foreground-muted)' }}>
-            {truncate(link.original_url, 45)}
+          <div className="flex items-center gap-1.5 mt-0.5">
+            <div className="text-[11px] truncate max-w-xs" style={{ color: 'var(--color-foreground-muted)' }}>
+              {truncate(link.original_url, 40)}
+            </div>
+            {link.is_password_protected && (
+              <span
+                title="Password Protected"
+                className="flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded"
+                style={{ background: 'rgba(99,102,241,0.1)', color: 'var(--color-primary)', border: '1px solid rgba(99,102,241,0.2)' }}
+              >
+                <Lock style={{ width: 9, height: 9, strokeWidth: 2 }} />
+                <span>Protected</span>
+              </span>
+            )}
+            {link.targeting_rules && link.targeting_rules.length > 0 && (
+              <span
+                title={`${link.targeting_rules.length} routing rule${link.targeting_rules.length > 1 ? 's' : ''}`}
+                className="flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded"
+                style={{ background: 'rgba(16,185,129,0.08)', color: 'var(--color-success)', border: '1px solid rgba(16,185,129,0.18)' }}
+              >
+                <Globe2 style={{ width: 9, height: 9, strokeWidth: 2 }} />
+                <span>{link.targeting_rules.length} rule{link.targeting_rules.length > 1 ? 's' : ''}</span>
+              </span>
+            )}
           </div>
         </div>
       </td>
