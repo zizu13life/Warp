@@ -13,6 +13,7 @@ import (
 
 	"github.com/distributed-url-shortener/internal/config"
 	"github.com/distributed-url-shortener/internal/handler"
+	"github.com/distributed-url-shortener/internal/platform/geoip"
 	"github.com/distributed-url-shortener/internal/repository/postgres"
 	"github.com/distributed-url-shortener/internal/repository/redis"
 	"github.com/distributed-url-shortener/internal/service"
@@ -51,15 +52,30 @@ func main() {
 
 	// 3. Initialize Repositories
 	linkRepo := postgres.NewLinkRepository(dbPool)
+	clickRepo := postgres.NewClickRepository(dbPool)
 	cacheRepo := redis.NewCacheRepository(redisClient, cfg.Redis.CacheTTL, cfg.Redis.NegCacheTTL)
 
-	// 4. Initialize Core Services
+	// 4. Initialize Platform Components & Analytics Worker
+	geoResolver := geoip.NewDefaultResolver()
+	analyticsWorker := service.NewAnalyticsWorker(
+		clickRepo,
+		redisClient,
+		geoResolver,
+		10000,          // Queue buffer size
+		100,            // Batch size
+		2*time.Second,  // Flush interval
+		4,              // Worker concurrency
+	)
+	analyticsWorker.Start(ctx)
+	defer analyticsWorker.Stop()
+
+	// 5. Initialize Core Services
 	shortenerSvc := service.NewShortenerService(linkRepo, cacheRepo, cfg.Server.BaseURL)
 	redirectSvc := service.NewRedirectService(linkRepo, cacheRepo)
 
-	// 5. Initialize Route Handlers
+	// 6. Initialize Route Handlers
 	linkHandler := handler.NewLinkHandler(shortenerSvc)
-	redirectHandler := handler.NewRedirectHandler(redirectSvc, shortenerSvc)
+	redirectHandler := handler.NewRedirectHandler(redirectSvc, analyticsWorker)
 
 	r := chi.NewRouter()
 

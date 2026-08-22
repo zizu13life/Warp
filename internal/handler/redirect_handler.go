@@ -3,21 +3,23 @@ package handler
 import (
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/distributed-url-shortener/internal/domain"
 	"github.com/distributed-url-shortener/internal/service"
 	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
 )
 
 type RedirectHandler struct {
-	redirectSvc *service.RedirectService
-	shortener   *service.ShortenerService
+	redirectSvc     *service.RedirectService
+	analyticsWorker *service.AnalyticsWorker
 }
 
-func NewRedirectHandler(redirectSvc *service.RedirectService, shortener *service.ShortenerService) *RedirectHandler {
+func NewRedirectHandler(redirectSvc *service.RedirectService, analyticsWorker *service.AnalyticsWorker) *RedirectHandler {
 	return &RedirectHandler{
-		redirectSvc: redirectSvc,
-		shortener:   shortener,
+		redirectSvc:     redirectSvc,
+		analyticsWorker: analyticsWorker,
 	}
 }
 
@@ -25,7 +27,7 @@ func (h *RedirectHandler) RegisterRoutes(r chi.Router) {
 	r.Get("/{code}", h.Redirect)
 }
 
-// Redirect handles the public fast redirect path (Cache-First + Resilience).
+// Redirect handles the public fast redirect path (Cache-First + Async Analytics).
 func (h *RedirectHandler) Redirect(w http.ResponseWriter, r *http.Request) {
 	code := chi.URLParam(r, "code")
 	if code == "" || code == "favicon.ico" || code == "robots.txt" {
@@ -51,12 +53,26 @@ func (h *RedirectHandler) Redirect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Click increment for baseline (will be migrated to async channel/worker pool in Stage 04)
-	if h.shortener != nil {
-		_ = h.shortener.IncrementClicks(r.Context(), link.ID)
+	// Non-blocking async click dispatch: 0ms overhead on redirect response!
+	if h.analyticsWorker != nil {
+		ip := r.RemoteAddr
+		if realIP := r.Header.Get("X-Forwarded-For"); realIP != "" {
+			ip = realIP
+		} else if realIP = r.Header.Get("X-Real-IP"); realIP != "" {
+			ip = realIP
+		}
+
+		h.analyticsWorker.Enqueue(domain.ClickEvent{
+			LinkID:    link.ID,
+			ClickedAt: time.Now().UTC(),
+			IP:        ip,
+			UserAgent: r.UserAgent(),
+			Referrer:  r.Referer(),
+		})
 	}
 
-	// Set Cache-Control and perform low-latency redirect
+	// Set Cache-Control and issue fast HTTP 302 Found redirect
 	w.Header().Set("Cache-Control", "private, max-age=90")
+	w.Header().Set("X-Request-Id", middleware.GetReqID(r.Context()))
 	http.Redirect(w, r, link.OriginalURL, http.StatusFound)
 }
