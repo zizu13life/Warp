@@ -50,7 +50,7 @@ function LinkRow({ link, onDelete }) {
             {link.short_url}
             <ExternalLink style={{ width: 11, height: 11, strokeWidth: 1.75, opacity: 0.6 }} />
           </a>
-          <div className="flex items-center gap-1.5 mt-0.5">
+          <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
             <div className="text-[11px] truncate max-w-xs" style={{ color: 'var(--color-foreground-muted)' }}>
               {truncate(link.original_url, 40)}
             </div>
@@ -74,6 +74,15 @@ function LinkRow({ link, onDelete }) {
                 <span>{link.targeting_rules.length} rule{link.targeting_rules.length > 1 ? 's' : ''}</span>
               </span>
             )}
+            {link.tags && link.tags.map(t => (
+              <span
+                key={t}
+                className="text-[10px] px-1.5 py-0.2 rounded font-mono"
+                style={{ background: 'var(--color-surface-raised)', color: 'var(--color-foreground-faint)', border: '1px solid var(--color-border)' }}
+              >
+                #{t}
+              </span>
+            ))}
           </div>
         </div>
       </td>
