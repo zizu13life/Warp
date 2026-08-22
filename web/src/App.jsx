@@ -1,6 +1,9 @@
+import { useState, useEffect } from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import Sidebar from './components/Sidebar';
+import TopHeader from './components/TopHeader';
+import CommandPalette from './components/CommandPalette';
 import LinksPage    from './pages/LinksPage';
 import AnalyticsPage from './pages/AnalyticsPage';
 import DomainsPage  from './pages/DomainsPage';
@@ -15,28 +18,57 @@ const qc = new QueryClient({
   },
 });
 
+function MainLayout() {
+  const [isPaletteOpen, setIsPaletteOpen] = useState(false);
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setIsPaletteOpen(prev => !prev);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  return (
+    <div style={{ display: 'flex', minHeight: '100dvh', backgroundColor: 'var(--color-background)' }}>
+      <Sidebar />
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+        <TopHeader onOpenPalette={() => setIsPaletteOpen(true)} />
+        <main
+          style={{
+            flex: 1,
+            overflowY: 'auto',
+            padding: '28px 36px',
+            maxWidth: '1000px',
+            width: '100%',
+            margin: '0 auto',
+          }}
+        >
+          <Routes>
+            <Route path="/"          element={<LinksPage />} />
+            <Route path="/analytics" element={<AnalyticsPage />} />
+            <Route path="/domains"   element={<DomainsPage />} />
+            <Route path="/settings"  element={<SettingsPage />} />
+          </Routes>
+        </main>
+      </div>
+
+      <CommandPalette
+        isOpen={isPaletteOpen}
+        onClose={() => setIsPaletteOpen(false)}
+      />
+    </div>
+  );
+}
+
 export default function App() {
   return (
     <QueryClientProvider client={qc}>
       <BrowserRouter>
-        <div style={{ display: 'flex', minHeight: '100dvh' }}>
-          <Sidebar />
-          <main
-            style={{
-              flex: 1,
-              overflowY: 'auto',
-              padding: '32px 40px',
-              maxWidth: '960px',
-            }}
-          >
-            <Routes>
-              <Route path="/"          element={<LinksPage />} />
-              <Route path="/analytics" element={<AnalyticsPage />} />
-              <Route path="/domains"   element={<DomainsPage />} />
-              <Route path="/settings"  element={<SettingsPage />} />
-            </Routes>
-          </main>
-        </div>
+        <MainLayout />
       </BrowserRouter>
     </QueryClientProvider>
   );

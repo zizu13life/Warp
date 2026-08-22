@@ -7,9 +7,9 @@ import { ChevronDown } from 'lucide-react';
 import { truncate } from '../lib/utils';
 
 const PERIOD_OPTIONS = [
-  { label: 'Last 7 days', value: 7 },
-  { label: 'Last 14 days', value: 14 },
-  { label: 'Last 30 days', value: 30 },
+  { label: '7 days', value: 7 },
+  { label: '14 days', value: 14 },
+  { label: '30 days', value: 30 },
 ];
 
 export default function AnalyticsPage() {
@@ -29,8 +29,8 @@ export default function AnalyticsPage() {
     <div className="space-y-6 animate-fadeIn">
       <div>
         <h1 className="text-2xl font-bold" style={{ color: 'var(--color-foreground)' }}>Analytics</h1>
-        <p className="text-sm mt-1" style={{ color: 'var(--color-foreground-muted)' }}>
-          Click performance, geography, devices, and referrer breakdown by link.
+        <p className="text-xs mt-1" style={{ color: 'var(--color-foreground-muted)' }}>
+          Click performance curves, geography breakdown, devices, and referrer attribution by link.
         </p>
       </div>
 
@@ -39,8 +39,8 @@ export default function AnalyticsPage() {
         {/* Link selector */}
         <div className="relative">
           <select
-            className="input pr-8 appearance-none"
-            style={{ width: '260px', height: '38px', cursor: 'pointer' }}
+            className="input pr-8 appearance-none text-xs"
+            style={{ width: '280px', height: '36px', cursor: 'pointer' }}
             value={selectedId ?? ''}
             onChange={e => {
               const val = e.target.value;
@@ -48,25 +48,39 @@ export default function AnalyticsPage() {
               else setSearchParams({});
             }}
           >
-            <option value="">— Select a link —</option>
+            <option value="">— Select a link to inspect —</option>
             {links.map(l => (
               <option key={l.id} value={l.id}>
-                {l.title || l.short_code} · {truncate(l.original_url, 30)}
+                {l.title || l.short_code} · {truncate(l.original_url, 28)}
               </option>
             ))}
           </select>
-          <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none"
-            style={{ color: 'var(--color-foreground-muted)' }} />
+          <ChevronDown
+            style={{
+              position: 'absolute',
+              right: 10,
+              top: '50%',
+              transform: 'translateY(-50%)',
+              width: 13,
+              height: 13,
+              strokeWidth: 1.75,
+              color: 'var(--color-foreground-muted)',
+              pointerEvents: 'none',
+            }}
+          />
         </div>
 
-        {/* Period selector */}
-        <div className="flex items-center gap-1 rounded-lg p-0.5" style={{ background: 'var(--color-surface-2)', border: '1px solid var(--color-border)' }}>
+        {/* Period Selector Tabs */}
+        <div
+          className="flex items-center gap-1 rounded-lg p-0.5"
+          style={{ background: 'var(--color-surface-raised)', border: '1px solid var(--color-border)' }}
+        >
           {PERIOD_OPTIONS.map(opt => (
             <button
               key={opt.value}
-              className="px-3 py-1.5 rounded-md text-xs font-medium transition-all"
+              className="px-2.5 py-1 rounded-md text-xs font-medium transition-all"
               style={period === opt.value
-                ? { background: 'var(--color-primary)', color: '#fff' }
+                ? { background: 'var(--color-primary)', color: '#fff', boxShadow: '0 1px 2px rgba(0,0,0,0.3)' }
                 : { color: 'var(--color-foreground-muted)' }
               }
               onClick={() => setPeriod(opt.value)}

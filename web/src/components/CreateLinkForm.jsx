@@ -30,12 +30,13 @@ export default function CreateLinkForm({ domains = [] }) {
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (!url.trim()) return;
     setResult(null);
-    const payload = { original_url: url };
-    if (slug)    payload.custom_slug = slug;
-    if (domainId) payload.domain_id = parseInt(domainId);
+    const payload = { original_url: url.trim() };
+    if (slug)      payload.custom_slug = slug.trim();
+    if (domainId)  payload.domain_id = parseInt(domainId);
     if (expiresAt) payload.expires_at = new Date(expiresAt).toISOString();
-    if (title)   payload.title = title;
+    if (title)     payload.title = title.trim();
     mutation.mutate(payload);
   };
 
@@ -48,26 +49,25 @@ export default function CreateLinkForm({ domains = [] }) {
 
   return (
     <div
-      className="rounded-2xl p-6 sm:p-8 relative overflow-hidden"
+      className="rounded-2xl p-5 sm:p-7 relative overflow-hidden card"
       style={{
-        background: 'linear-gradient(145deg, var(--color-surface-2) 0%, var(--color-surface) 100%)',
-        border: '1px solid var(--color-border)',
-        boxShadow: '0 0 60px -20px rgba(99,102,241,0.15)',
+        background: 'linear-gradient(145deg, var(--color-surface) 0%, var(--color-surface-raised) 100%)',
+        boxShadow: 'inset 0 1px 0 0 rgba(255, 255, 255, 0.06), 0 8px 32px -8px rgba(0, 0, 0, 0.5)',
       }}
     >
-      {/* Background glow orb */}
+      {/* Background glow accent */}
       <div
-        className="absolute -top-20 -right-20 w-60 h-60 rounded-full pointer-events-none"
-        style={{ background: 'radial-gradient(circle, rgba(99,102,241,0.08) 0%, transparent 70%)' }}
+        className="absolute -top-24 -right-24 w-72 h-72 rounded-full pointer-events-none"
+        style={{ background: 'radial-gradient(circle, rgba(99, 102, 241, 0.1) 0%, transparent 70%)' }}
       />
 
       <div className="relative">
-        <div className="mb-5">
-          <h2 className="text-xl font-bold" style={{ color: 'var(--color-foreground)' }}>
+        <div className="mb-4">
+          <h2 className="text-lg font-bold" style={{ color: 'var(--color-foreground)' }}>
             Shorten a Link
           </h2>
-          <p className="text-sm mt-1" style={{ color: 'var(--color-foreground-muted)' }}>
-            Cache-first redirects, geolocation analytics, and QR codes — all in one.
+          <p className="text-xs mt-0.5" style={{ color: 'var(--color-foreground-muted)' }}>
+            Sub-5ms edge redirects, automated QR codes, and privacy-preserving attribution.
           </p>
         </div>
 
@@ -76,101 +76,132 @@ export default function CreateLinkForm({ domains = [] }) {
           <div className="flex gap-2">
             <div className="relative flex-1">
               <Link2
-                className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none"
-                style={{ color: 'var(--color-foreground-faint)' }}
+                style={{
+                  position: 'absolute',
+                  left: 12,
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  width: 15,
+                  height: 15,
+                  strokeWidth: 1.75,
+                  color: 'var(--color-foreground-faint)',
+                  pointerEvents: 'none',
+                }}
               />
               <input
                 type="url"
                 required
-                className="input pl-9"
-                style={{ height: '46px' }}
-                placeholder="https://your-long-url.com/goes/here"
+                className="input pl-9 font-mono text-xs"
+                style={{ height: '44px' }}
+                placeholder="https://your-long-url.com/destination/page"
                 value={url}
                 onChange={e => setUrl(e.target.value)}
               />
             </div>
             <button
               type="submit"
-              className="btn btn-primary btn-lg"
-              style={{ height: '46px', paddingLeft: '20px', paddingRight: '20px' }}
+              className="btn btn-primary btn-lg flex items-center gap-2"
+              style={{ height: '44px' }}
               disabled={mutation.isPending}
             >
-              {mutation.isPending
-                ? <Loader2 className="w-4 h-4 animate-spin" />
-                : <><span>Shorten</span><ArrowRight className="w-4 h-4" /></>
-              }
+              {mutation.isPending ? (
+                <Loader2 style={{ width: 15, height: 15 }} className="animate-spin" />
+              ) : (
+                <>
+                  <span>Shorten</span>
+                  <span className="kbd text-[10px] opacity-75 hidden sm:inline" style={{ background: 'rgba(255, 255, 255, 0.15)', borderColor: 'rgba(255, 255, 255, 0.25)', color: '#fff' }}>↵</span>
+                  <ArrowRight style={{ width: 14, height: 14, strokeWidth: 2 }} />
+                </>
+              )}
             </button>
           </div>
 
-          {/* Advanced options toggle — Fix 6: proper disclosure affordance */}
-          <div className="flex items-center justify-between gap-2">
+          {/* Advanced options toggle + status pill */}
+          <div className="flex items-center justify-between gap-2 pt-0.5">
             <button
               type="button"
               onClick={() => setShow(v => !v)}
-              className="flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-md transition-all"
+              className="flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-md transition-all"
               style={{
                 color: showAdvanced ? 'var(--color-foreground)' : 'var(--color-foreground-muted)',
-                background: showAdvanced ? 'var(--color-surface-3)' : 'transparent',
+                background: showAdvanced ? 'var(--color-surface-overlay)' : 'transparent',
                 border: '1px solid',
                 borderColor: showAdvanced ? 'var(--color-border-strong)' : 'var(--color-border)',
               }}
             >
-              {showAdvanced ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-              Advanced options
+              {showAdvanced ? (
+                <ChevronUp style={{ width: 12, height: 12, strokeWidth: 2 }} />
+              ) : (
+                <ChevronDown style={{ width: 12, height: 12, strokeWidth: 2 }} />
+              )}
+              <span>Advanced options</span>
             </button>
-            {/* Fix 7: Standardized StatusPill — matches sidebar's API healthy pill */}
+
+            {/* Standardized StatusPill */}
             <div
-              className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-md"
+              className="flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-md"
               style={{
-                background: 'rgba(16,185,129,0.07)',
-                border: '1px solid rgba(16,185,129,0.15)',
+                background: 'rgba(16, 185, 129, 0.07)',
+                border: '1px solid rgba(16, 185, 129, 0.16)',
                 color: 'var(--color-foreground-muted)',
               }}
             >
               <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: 'var(--color-success)' }} />
-              <span>URL protection active</span>
+              <span>SSRF & URL protection active</span>
             </div>
           </div>
 
-          {/* Advanced fields */}
+          {/* Advanced fields with smooth animated entrance */}
           {showAdvanced && (
-            <div className="pt-3 border-t grid grid-cols-1 sm:grid-cols-2 gap-3 animate-fadeIn"
-              style={{ borderColor: 'var(--color-border)' }}>
+            <div
+              className="pt-3 border-t grid grid-cols-1 sm:grid-cols-2 gap-3 animate-fadeIn"
+              style={{ borderColor: 'var(--color-border)' }}
+            >
               <div>
-                <label className="block text-xs font-medium mb-1.5" style={{ color: 'var(--color-foreground-muted)' }}>
-                  Custom Slug
+                <label className="block text-xs font-medium mb-1" style={{ color: 'var(--color-foreground-muted)' }}>
+                  Custom Vanity Slug
                 </label>
-                <input className="input" placeholder="my-awesome-link" value={slug} onChange={e => setSlug(e.target.value)} />
+                <input
+                  className="input font-mono text-xs"
+                  placeholder="launch-2026"
+                  value={slug}
+                  onChange={e => setSlug(e.target.value)}
+                />
               </div>
               <div>
-                <label className="block text-xs font-medium mb-1.5" style={{ color: 'var(--color-foreground-muted)' }}>
-                  Custom Domain
+                <label className="block text-xs font-medium mb-1" style={{ color: 'var(--color-foreground-muted)' }}>
+                  Branded Custom Domain
                 </label>
                 <select
-                  className="input"
+                  className="input text-xs"
                   value={domainId}
                   onChange={e => setDomainId(e.target.value)}
                   style={{ cursor: 'pointer' }}
                 >
-                  <option value="">Default (localhost)</option>
+                  <option value="">Default (localhost:8080)</option>
                   {domains.filter(d => d.is_verified).map(d => (
                     <option key={d.id} value={d.id}>{d.domain}</option>
                   ))}
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium mb-1.5" style={{ color: 'var(--color-foreground-muted)' }}>
-                  Title (optional)
+                <label className="block text-xs font-medium mb-1" style={{ color: 'var(--color-foreground-muted)' }}>
+                  Title / Tag (optional)
                 </label>
-                <input className="input" placeholder="Summer campaign link" value={title} onChange={e => setTitle(e.target.value)} />
+                <input
+                  className="input text-xs"
+                  placeholder="Marketing Campaign Link"
+                  value={title}
+                  onChange={e => setTitle(e.target.value)}
+                />
               </div>
               <div>
-                <label className="block text-xs font-medium mb-1.5" style={{ color: 'var(--color-foreground-muted)' }}>
-                  Expires At (optional)
+                <label className="block text-xs font-medium mb-1" style={{ color: 'var(--color-foreground-muted)' }}>
+                  Expiration Date (optional)
                 </label>
                 <input
                   type="datetime-local"
-                  className="input"
+                  className="input text-xs"
                   value={expiresAt}
                   onChange={e => setExpiresAt(e.target.value)}
                   style={{ colorScheme: 'dark' }}
@@ -179,28 +210,50 @@ export default function CreateLinkForm({ domains = [] }) {
             </div>
           )}
 
-          {/* Error state */}
+          {/* Error feedback */}
           {error && (
-            <div className="rounded-lg px-4 py-3 text-sm animate-fadeIn"
-              style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', color: 'var(--color-danger)' }}>
+            <div
+              className="rounded-lg px-3.5 py-2.5 text-xs animate-fadeIn"
+              style={{
+                background: 'rgba(239, 68, 68, 0.08)',
+                border: '1px solid rgba(239, 68, 68, 0.22)',
+                color: 'var(--color-danger)',
+              }}
+            >
               {error}
             </div>
           )}
 
           {/* Success result */}
           {result && (
-            <div className="rounded-xl p-4 animate-slideUp"
-              style={{ background: 'var(--color-primary-subtle)', border: '1px solid rgba(99,102,241,0.2)' }}>
+            <div
+              className="rounded-xl p-3.5 animate-fadeIn"
+              style={{
+                background: 'var(--color-primary-subtle)',
+                border: '1px solid rgba(99, 102, 241, 0.25)',
+                boxShadow: '0 4px 16px -2px rgba(99, 102, 241, 0.12)',
+              }}
+            >
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                 <div className="space-y-0.5 min-w-0">
-                  <div className="text-xs font-medium" style={{ color: 'var(--color-foreground-muted)' }}>Your short link is ready</div>
-                  <div className="font-mono font-semibold flex items-center gap-2" style={{ color: 'var(--color-primary)', fontSize: '0.9375rem' }}>
+                  <div className="text-[11px] font-medium" style={{ color: 'var(--color-foreground-muted)' }}>
+                    Short link generated
+                  </div>
+                  <div
+                    className="font-mono font-semibold flex items-center gap-2"
+                    style={{ color: 'var(--color-primary)', fontSize: '0.875rem' }}
+                  >
                     <span className="truncate">{result.short_url}</span>
-                    <a href={result.short_url} target="_blank" rel="noreferrer" style={{ color: 'var(--color-foreground-muted)', flexShrink: 0 }}>
-                      <ExternalLink className="w-3.5 h-3.5" />
+                    <a
+                      href={result.short_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      style={{ color: 'var(--color-foreground-muted)', flexShrink: 0 }}
+                    >
+                      <ExternalLink style={{ width: 13, height: 13, strokeWidth: 1.75 }} />
                     </a>
                   </div>
-                  <div className="text-xs truncate max-w-sm" style={{ color: 'var(--color-foreground-muted)' }}>
+                  <div className="text-[11px] truncate max-w-sm" style={{ color: 'var(--color-foreground-muted)' }}>
                     → {result.original_url}
                   </div>
                 </div>
@@ -210,14 +263,17 @@ export default function CreateLinkForm({ domains = [] }) {
                     target="_blank"
                     rel="noreferrer"
                     className="btn btn-ghost btn-sm"
-                    data-tooltip="Download QR"
                   >
-                    <QrCode className="w-3.5 h-3.5" />
+                    <QrCode style={{ width: 13, height: 13, strokeWidth: 1.75 }} />
                     QR
                   </a>
-                  <button onClick={handleCopy} className={cn('btn btn-sm', copied ? 'btn-ghost' : 'btn-ghost')}>
-                    {copied ? <Check className="w-3.5 h-3.5" style={{ color: 'var(--color-success)' }} /> : <Copy className="w-3.5 h-3.5" />}
-                    {copied ? 'Copied!' : 'Copy'}
+                  <button onClick={handleCopy} className={cn('btn btn-sm', copied ? 'btn-ghost' : 'btn-primary')}>
+                    {copied ? (
+                      <Check style={{ width: 13, height: 13, strokeWidth: 2.5, color: 'var(--color-success)' }} />
+                    ) : (
+                      <Copy style={{ width: 13, height: 13, strokeWidth: 1.75 }} />
+                    )}
+                    {copied ? 'Copied' : 'Copy'}
                   </button>
                 </div>
               </div>

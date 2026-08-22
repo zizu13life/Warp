@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { deleteLink, updateLink, getQRCodeUrl } from '../lib/api';
-import { BarChart3, Copy, Trash2, ToggleLeft, ToggleRight, QrCode, ExternalLink, Check, ChevronRight, Link2 } from 'lucide-react';
+import { BarChart3, Copy, Trash2, ToggleLeft, ToggleRight, QrCode, ExternalLink, Check, Link2 } from 'lucide-react';
 import { cn, formatNumber, relativeTime, truncate } from '../lib/utils';
 import { useNavigate } from 'react-router-dom';
 
@@ -31,11 +31,11 @@ function LinkRow({ link, onDelete }) {
   };
 
   return (
-    <tr>
+    <tr className="group/row">
       <td>
         <div className="space-y-0.5">
           {link.title && (
-            <div className="font-medium text-sm" style={{ color: 'var(--color-foreground)' }}>
+            <div className="font-semibold text-xs" style={{ color: 'var(--color-foreground)' }}>
               {link.title}
             </div>
           )}
@@ -48,10 +48,10 @@ function LinkRow({ link, onDelete }) {
             onClick={e => e.stopPropagation()}
           >
             {link.short_url}
-            <ExternalLink className="w-3 h-3 opacity-60" />
+            <ExternalLink style={{ width: 11, height: 11, strokeWidth: 1.75, opacity: 0.6 }} />
           </a>
-          <div className="text-xs truncate max-w-xs" style={{ color: 'var(--color-foreground-muted)' }}>
-            {truncate(link.original_url, 50)}
+          <div className="text-[11px] truncate max-w-xs" style={{ color: 'var(--color-foreground-muted)' }}>
+            {truncate(link.original_url, 45)}
           </div>
         </div>
       </td>
@@ -64,10 +64,10 @@ function LinkRow({ link, onDelete }) {
       </td>
 
       <td>
-        <div className="font-semibold text-sm" style={{ color: 'var(--color-foreground)' }}>
+        <div className="font-semibold text-xs tabular-nums" style={{ color: 'var(--color-foreground)' }}>
           {formatNumber(link.clicks_count)}
         </div>
-        <div className="text-xs" style={{ color: 'var(--color-foreground-muted)' }}>clicks</div>
+        <div className="text-[10px]" style={{ color: 'var(--color-foreground-muted)' }}>clicks</div>
       </td>
 
       <td>
@@ -81,61 +81,64 @@ function LinkRow({ link, onDelete }) {
           {/* Copy */}
           <button
             className="btn btn-ghost btn-sm"
-            style={{ padding: '0 8px' }}
+            style={{ padding: '0 7px' }}
             onClick={handleCopy}
-            data-tooltip="Copy short link"
+            title="Copy short link"
           >
-            {copied ? <Check className="w-3.5 h-3.5" style={{ color: 'var(--color-success)' }} /> : <Copy className="w-3.5 h-3.5" />}
+            {copied ? (
+              <Check style={{ width: 13, height: 13, strokeWidth: 2.5, color: 'var(--color-success)' }} />
+            ) : (
+              <Copy style={{ width: 13, height: 13, strokeWidth: 1.75 }} />
+            )}
           </button>
 
-          {/* QR */}
+          {/* QR Code */}
           <a
             href={getQRCodeUrl(link.id)}
             target="_blank"
             rel="noreferrer"
             className="btn btn-ghost btn-sm"
-            style={{ padding: '0 8px' }}
-            data-tooltip="Download QR"
+            style={{ padding: '0 7px' }}
+            title="Download QR code"
           >
-            <QrCode className="w-3.5 h-3.5" />
+            <QrCode style={{ width: 13, height: 13, strokeWidth: 1.75 }} />
           </a>
 
-          {/* Analytics */}
+          {/* Analytics Navigation */}
           <button
             className="btn btn-ghost btn-sm"
-            style={{ padding: '0 8px' }}
+            style={{ padding: '0 7px' }}
             onClick={() => navigate(`/analytics?id=${link.id}`)}
-            data-tooltip="View analytics"
+            title="View link analytics"
           >
-            <BarChart3 className="w-3.5 h-3.5" />
+            <BarChart3 style={{ width: 13, height: 13, strokeWidth: 1.75 }} />
           </button>
 
-          {/* Toggle active */}
+          {/* Toggle Active / Pause */}
           <button
             className="btn btn-ghost btn-sm"
-            style={{ padding: '0 8px' }}
+            style={{ padding: '0 7px' }}
             onClick={() => toggleMutation.mutate()}
-            data-tooltip={link.is_active ? 'Pause link' : 'Activate link'}
+            title={link.is_active ? 'Pause link' : 'Activate link'}
           >
-            {link.is_active
-              ? <ToggleRight className="w-3.5 h-3.5" style={{ color: 'var(--color-success)' }} />
-              : <ToggleLeft className="w-3.5 h-3.5" />
-            }
+            {link.is_active ? (
+              <ToggleRight style={{ width: 15, height: 15, strokeWidth: 1.75, color: 'var(--color-success)' }} />
+            ) : (
+              <ToggleLeft style={{ width: 15, height: 15, strokeWidth: 1.75 }} />
+            )}
           </button>
 
-          {/* Delete */}
+          {/* Delete Link */}
           <button
             className="btn btn-ghost btn-sm"
-            style={{ padding: '0 8px', color: 'var(--color-danger)' }}
+            style={{ padding: '0 7px', color: 'var(--color-danger)' }}
             onClick={() => {
-              if (confirm('Delete this link? This cannot be undone.')) deleteMutation.mutate();
+              if (confirm('Delete this link? This will immediately purge its Redis cache.')) deleteMutation.mutate();
             }}
-            data-tooltip="Delete link"
+            title="Delete link"
           >
-            <Trash2 className="w-3.5 h-3.5" />
+            <Trash2 style={{ width: 13, height: 13, strokeWidth: 1.75 }} />
           </button>
-
-          <ChevronRight className="w-3.5 h-3.5 ml-1" style={{ color: 'var(--color-foreground-faint)' }} />
         </div>
       </td>
     </tr>
@@ -157,10 +160,10 @@ export default function LinksTable({ links = [], isLoading }) {
             </tr>
           </thead>
           <tbody>
-            {Array.from({ length: 5 }).map((_, i) => (
+            {Array.from({ length: 4 }).map((_, i) => (
               <tr key={i}>
-                <td colSpan={5}>
-                  <div className="h-10 rounded animate-pulse-slow" style={{ background: 'var(--color-surface-3)' }} />
+                <td colSpan={5} className="py-3 px-4">
+                  <div className="h-9 rounded-md skeleton-shimmer" />
                 </td>
               </tr>
             ))}
@@ -173,20 +176,22 @@ export default function LinksTable({ links = [], isLoading }) {
   if (!links.length) {
     return (
       <div
-      className="rounded-2xl flex flex-col items-center justify-center py-20 text-center"
-      style={{ border: '1px dashed var(--color-border)' }}
-    >
-      <div
-        className="w-11 h-11 rounded-xl flex items-center justify-center mb-4"
-        style={{ background: 'var(--color-primary-muted)', color: 'var(--color-primary)' }}
+        className="rounded-2xl flex flex-col items-center justify-center py-16 text-center card"
+        style={{ border: '1px dashed var(--color-border)' }}
       >
-        <Link2 style={{ width: 20, height: 20, strokeWidth: 1.75 }} />
+        <div
+          className="w-10 h-10 rounded-xl flex items-center justify-center mb-3"
+          style={{ background: 'var(--color-primary-muted)', color: 'var(--color-primary)' }}
+        >
+          <Link2 style={{ width: 18, height: 18, strokeWidth: 1.75 }} />
+        </div>
+        <div className="font-semibold text-sm mb-0.5" style={{ color: 'var(--color-foreground)' }}>
+          No links shortened yet
+        </div>
+        <div className="text-xs max-w-xs" style={{ color: 'var(--color-foreground-muted)' }}>
+          Create your first short link using the bar above.
+        </div>
       </div>
-      <div className="font-semibold mb-1" style={{ color: 'var(--color-foreground)' }}>No links yet</div>
-      <div className="text-sm max-w-xs" style={{ color: 'var(--color-foreground-muted)' }}>
-        Create your first short link using the form above.
-      </div>
-    </div>
     );
   }
 
