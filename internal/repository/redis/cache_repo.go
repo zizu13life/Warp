@@ -12,13 +12,15 @@ import (
 )
 
 type CachedLink struct {
-	ID          int64      `json:"id"`
-	DomainID    *int64     `json:"domain_id,omitempty"`
-	ShortCode   string     `json:"short_code"`
-	OriginalURL string     `json:"original_url"`
-	IsActive    bool       `json:"is_active"`
-	ExpiresAt   *time.Time `json:"expires_at,omitempty"`
-	IsNotFound  bool       `json:"is_not_found,omitempty"` // Negative cache indicator
+	ID                  int64      `json:"id"`
+	DomainID            *int64     `json:"domain_id,omitempty"`
+	ShortCode           string     `json:"short_code"`
+	OriginalURL         string     `json:"original_url"`
+	IsActive            bool       `json:"is_active"`
+	IsPasswordProtected bool       `json:"is_password_protected,omitempty"`
+	ExpiredURL          *string    `json:"expired_url,omitempty"`
+	ExpiresAt           *time.Time `json:"expires_at,omitempty"`
+	IsNotFound          bool       `json:"is_not_found,omitempty"` // Negative cache indicator
 }
 
 type CacheRepository struct {
@@ -74,13 +76,15 @@ func (r *CacheRepository) SetLink(ctx context.Context, domainID *int64, link *do
 	}
 
 	cached := CachedLink{
-		ID:          link.ID,
-		DomainID:    link.DomainID,
-		ShortCode:   link.ShortCode,
-		OriginalURL: link.OriginalURL,
-		IsActive:    link.IsActive,
-		ExpiresAt:   link.ExpiresAt,
-		IsNotFound:  false,
+		ID:                  link.ID,
+		DomainID:            link.DomainID,
+		ShortCode:           link.ShortCode,
+		OriginalURL:         link.OriginalURL,
+		IsActive:            link.IsActive,
+		IsPasswordProtected: link.IsPasswordProtected,
+		ExpiredURL:          link.ExpiredURL,
+		ExpiresAt:           link.ExpiresAt,
+		IsNotFound:          false,
 	}
 
 	data, err := json.Marshal(cached)
@@ -91,10 +95,10 @@ func (r *CacheRepository) SetLink(ctx context.Context, domainID *int64, link *do
 	ttl := r.defaultTTL
 	if link.ExpiresAt != nil {
 		remaining := time.Until(*link.ExpiresAt)
-		if remaining <= 0 {
-			return nil // Already expired, do not cache
+		if remaining <= 0 && (link.ExpiredURL == nil || *link.ExpiredURL == "") {
+			return nil // Already expired without fallback, do not cache
 		}
-		if remaining < ttl {
+		if remaining > 0 && remaining < ttl {
 			ttl = remaining
 		}
 	}

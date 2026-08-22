@@ -43,16 +43,27 @@ func (s *RedirectService) ResolveRedirect(ctx context.Context, domainID *int64, 
 			}
 
 			if cached.ExpiresAt != nil && cached.ExpiresAt.Before(time.Now().UTC()) {
+				if cached.ExpiredURL != nil && *cached.ExpiredURL != "" {
+					return &domain.Link{
+						ID:          cached.ID,
+						DomainID:    cached.DomainID,
+						ShortCode:   cached.ShortCode,
+						OriginalURL: *cached.ExpiredURL,
+						IsActive:    true,
+					}, nil
+				}
 				return nil, domain.ErrLinkExpired
 			}
 
 			return &domain.Link{
-				ID:          cached.ID,
-				DomainID:    cached.DomainID,
-				ShortCode:   cached.ShortCode,
-				OriginalURL: cached.OriginalURL,
-				IsActive:    cached.IsActive,
-				ExpiresAt:   cached.ExpiresAt,
+				ID:                  cached.ID,
+				DomainID:            cached.DomainID,
+				ShortCode:           cached.ShortCode,
+				OriginalURL:         cached.OriginalURL,
+				IsActive:            cached.IsActive,
+				IsPasswordProtected: cached.IsPasswordProtected,
+				ExpiredURL:          cached.ExpiredURL,
+				ExpiresAt:           cached.ExpiresAt,
 			}, nil
 		}
 	}
@@ -80,6 +91,15 @@ func (s *RedirectService) ResolveRedirect(ctx context.Context, domainID *int64, 
 	}
 
 	if link.ExpiresAt != nil && link.ExpiresAt.Before(time.Now().UTC()) {
+		if link.ExpiredURL != nil && *link.ExpiredURL != "" {
+			return &domain.Link{
+				ID:          link.ID,
+				DomainID:    link.DomainID,
+				ShortCode:   link.ShortCode,
+				OriginalURL: *link.ExpiredURL,
+				IsActive:    true,
+			}, nil
+		}
 		return nil, domain.ErrLinkExpired
 	}
 
