@@ -20,7 +20,7 @@ export default function UnlockPage() {
       const data = await unlockLink(code, password);
       setSuccess(true);
       setTimeout(() => {
-        window.location.href = data.destination_url;
+        window.location.assign(data.short_path + window.location.search);
       }, 900);
     } catch (err) {
       setError(err.response?.data?.error || 'Incorrect password. Please try again.');

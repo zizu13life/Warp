@@ -1,3 +1,4 @@
+import { useDeployment } from '../lib/deployment';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { listLinks, listDomains, getExportCSVUrl } from '../lib/api';
@@ -44,6 +45,7 @@ function StatCard({ icon: Icon, label, value, sub, color = '#6366f1', isEmpty, i
 }
 
 export default function LinksPage() {
+  const deployment = useDeployment();
   const [tagFilter, setTagFilter] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [isBulkOpen, setIsBulkOpen] = useState(false);
@@ -57,6 +59,7 @@ export default function LinksPage() {
   const { data: domainsData } = useQuery({
     queryKey: ['domains'],
     queryFn: listDomains,
+    enabled: deployment?.custom_domains === true,
     staleTime: 60_000,
   });
 

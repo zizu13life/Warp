@@ -21,6 +21,12 @@ type ServerConfig struct {
 	BaseURL       string
 	DefaultDomain string
 	Environment   string
+	PublicHost    string
+	PublicPort    string
+	DashboardURL  string
+	LinkOrigins   string
+	WebRoot       string
+	UnlockSecret  string
 }
 
 type DBConfig struct {
@@ -63,6 +69,12 @@ func Load() *Config {
 			BaseURL:       getEnv("BASE_URL", "http://localhost:8080"),
 			DefaultDomain: getEnv("DEFAULT_DOMAIN", "localhost:8080"),
 			Environment:   getEnv("ENVIRONMENT", "development"),
+			PublicHost:    getEnv("PUBLIC_HOST", "0.0.0.0"),
+			PublicPort:    getEnv("PUBLIC_PORT", ""),
+			DashboardURL:  getEnv("DASHBOARD_URL", ""),
+			LinkOrigins:   getEnv("LINK_ORIGINS", ""),
+			WebRoot:       getEnv("WEB_ROOT", ""),
+			UnlockSecret:  getEnv("UNLOCK_SECRET", ""),
 		},
 		Database: DBConfig{
 			Host:            getEnv("DB_HOST", "localhost"),

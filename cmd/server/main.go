@@ -2,9 +2,11 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
-	"fmt"
+	"errors"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -18,8 +20,8 @@ import (
 	"github.com/distributed-url-shortener/internal/repository/postgres"
 	"github.com/distributed-url-shortener/internal/repository/redis"
 	"github.com/distributed-url-shortener/internal/service"
+	"github.com/distributed-url-shortener/migrations"
 	"github.com/go-chi/chi/v5"
-	chiMiddleware "github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
 )
 
@@ -42,6 +44,35 @@ func main() {
 		log.Fatalf("Failed to initialize database pool: %v", err)
 	}
 	defer dbPool.Close()
+	if len(os.Args) == 2 && os.Args[1] == "migrate" {
+		migrationCtx, stop := context.WithTimeout(ctx, 2*time.Minute)
+		defer stop()
+		if err := migrations.Apply(migrationCtx, dbPool); err != nil {
+			log.Fatalf("Migration failed: %v", err)
+		}
+		log.Print("Database migrations are current")
+		return
+	}
+	if len(os.Args) > 1 {
+		log.Fatal("Usage: server [migrate]")
+	}
+	split := cfg.Server.PublicPort != ""
+	origins, err := shortLinkOrigins(cfg.Server.BaseURL, cfg.Server.LinkOrigins, split)
+	if err != nil {
+		log.Fatal(err)
+	}
+	if split && (cfg.Server.WebRoot == "" || !validHTTPSOrigin(cfg.Server.DashboardURL) ||
+		cfg.Server.Host != "127.0.0.1" || len(cfg.Server.UnlockSecret) < 32) {
+		log.Fatal("Split mode requires WEB_ROOT, HTTPS DASHBOARD_URL, loopback SERVER_HOST, and a 32-byte UNLOCK_SECRET")
+	}
+	key := []byte(cfg.Server.UnlockSecret)
+	if len(key) == 0 {
+		key = make([]byte, 32)
+		if _, err := rand.Read(key); err != nil {
+			log.Fatal(err)
+		}
+	}
+	unlock := handler.UnlockSessions{Key: key, Secure: split}
 
 	// 2. Initialize Redis Client
 	redisClient := redis.NewClient(ctx, &cfg.Redis)
@@ -64,10 +95,10 @@ func main() {
 		clickRepo,
 		redisClient,
 		geoResolver,
-		10000,          // Queue buffer size
-		100,            // Batch size
-		2*time.Second,  // Flush interval
-		4,              // Worker concurrency
+		10000,         // Queue buffer size
+		100,           // Batch size
+		2*time.Second, // Flush interval
+		4,             // Worker concurrency
 	)
 	analyticsWorker.Start(ctx)
 	defer analyticsWorker.Stop()
@@ -79,96 +110,114 @@ func main() {
 	domainSvc := service.NewDomainService(domainRepo)
 
 	// 6. Initialize Route Handlers
-	linkHandler := handler.NewLinkHandler(shortenerSvc)
+	linkHandler := handler.NewLinkHandler(shortenerSvc, unlock)
 	analyticsHandler := handler.NewAnalyticsHandler(analyticsSvc)
 	domainHandler := handler.NewDomainHandler(domainSvc)
-	qrHandler := handler.NewQRHandler(shortenerSvc)
-	redirectHandler := handler.NewRedirectHandler(redirectSvc, analyticsWorker)
+	qrHandler := handler.NewQRHandler(shortenerSvc, origins)
+	redirectHandler := handler.NewRedirectHandler(redirectSvc, analyticsWorker, unlock, cfg.Server.BaseURL)
 
-	r := chi.NewRouter()
-
-	// Base Middlewares
-	r.Use(chiMiddleware.RequestID)
-	r.Use(chiMiddleware.RealIP)
-	r.Use(chiMiddleware.Logger)
-	r.Use(chiMiddleware.Recoverer)
-	r.Use(chiMiddleware.Timeout(60 * time.Second))
-
-	// CORS Configuration
-	r.Use(cors.Handler(cors.Options{
-		AllowedOrigins:   []string{"https://*", "http://*"},
-		AllowedMethods:   []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
-		AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type", "X-CSRF-Token", "X-API-Key"},
-		ExposedHeaders:   []string{"Link", "X-RateLimit-Limit", "X-RateLimit-Remaining", "X-RateLimit-Reset"},
-		AllowCredentials: true,
-		MaxAge:           300,
-	}))
-
-	// Health check endpoint
-	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {
-		resp := HealthResponse{
-			Status:      "ok",
-			Environment: cfg.Server.Environment,
-			Timestamp:   time.Now().UTC(),
-		}
+	dashboard := newRouter()
+	visitor := dashboard
+	if split {
+		visitor = newRouter()
+		visitor.Use(onlyLinkHosts(origins))
+		dashboard.Use(sameOriginWrites(cfg.Server.DashboardURL))
+	} else {
+		dashboard.Use(cors.Handler(cors.Options{
+			AllowedOrigins:   []string{"http://localhost:5173", "http://127.0.0.1:5173"},
+			AllowedMethods:   []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
+			AllowedHeaders:   []string{"Accept", "Content-Type"},
+			AllowCredentials: true,
+		}))
+	}
+	health := func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusOK)
-		_ = json.NewEncoder(w).Encode(resp)
-	})
+		_ = json.NewEncoder(w).Encode(HealthResponse{
+			Status: "ok", Environment: cfg.Server.Environment, Timestamp: time.Now().UTC(),
+		})
+	}
+	ready := func(w http.ResponseWriter, r *http.Request) {
+		probe, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+		defer cancel()
+		if dbPool.Ping(probe) != nil || redisClient.Ping(probe).Err() != nil {
+			http.Error(w, "Dependencies unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		health(w, r)
+	}
+	visitor.Get("/healthz", health)
+	visitor.Get("/readyz", ready)
+	if split {
+		dashboard.Get("/healthz", health)
+	}
 
-	// Rate Limiters
-	// Redirect hot-path: generous limit (600 req/min per IP)
-	redirectRL := middleware.NewRateLimiter(redisClient, 600, time.Minute, middleware.IPKeyFunc)
-	// Management API: conservative limit (60 req/min per IP)
-	managementRL := middleware.NewRateLimiter(redisClient, 60, time.Minute, middleware.IPKeyFunc)
-
-	// Register Management API routes
-	r.Group(func(r chi.Router) {
+	managementRL := middleware.NewRateLimiter(redisClient, 60, time.Minute, rateKey("management"))
+	dashboard.Group(func(r chi.Router) {
 		r.Use(managementRL.Handler)
 		linkHandler.RegisterRoutes(r)
 		analyticsHandler.RegisterRoutes(r)
-		domainHandler.RegisterRoutes(r)
+		if !split {
+			domainHandler.RegisterRoutes(r)
+		}
 		qrHandler.RegisterRoutes(r)
+		r.Get("/api/v1/config", func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("Cache-Control", "no-store")
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"link_origins": origins, "default_origin": cfg.Server.BaseURL,
+				"custom_domains": !split,
+			})
+		})
 	})
 
-	// Register Hot-Path Public Redirect route (mounted last to avoid route shadow)
-	r.Group(func(r chi.Router) {
+	redirectRL := middleware.NewRateLimiter(redisClient, 600, time.Minute, rateKey("redirect"))
+	unlockRL := middleware.NewRateLimiter(redisClient, 20, time.Minute, func(r *http.Request) string {
+		return "rl:unlock:" + chi.URLParam(r, "code")
+	})
+	visitor.With(unlockRL.Handler).Post("/api/v1/links/unlock/{code}", linkHandler.UnlockLink)
+	visitor.Group(func(r chi.Router) {
 		r.Use(redirectRL.Handler)
 		redirectHandler.RegisterRoutes(r)
 	})
-
-	serverAddr := fmt.Sprintf("%s:%s", cfg.Server.Host, cfg.Server.Port)
-	srv := &http.Server{
-		Addr:         serverAddr,
-		Handler:      r,
-		ReadTimeout:  10 * time.Second,
-		WriteTimeout: 10 * time.Second,
-		IdleTimeout:  120 * time.Second,
+	if cfg.Server.WebRoot != "" {
+		web, err := newWeb(cfg.Server.WebRoot)
+		if err != nil {
+			log.Fatal(err)
+		}
+		web.assets(dashboard)
+		dashboard.Get("/", web.index)
+		for _, route := range []string{"/analytics", "/settings"} {
+			dashboard.Get(route, web.index)
+		}
+		if !split {
+			dashboard.Get("/domains", web.index)
+		} else {
+			web.assets(visitor)
+		}
+		visitor.Get("/unlock/{code}", web.index)
 	}
 
-	// Server run context
-	serverErrors := make(chan error, 1)
-	go func() {
-		log.Printf("Server listening on %s (Base URL: %s)", serverAddr, cfg.Server.BaseURL)
-		serverErrors <- srv.ListenAndServe()
-	}()
-
-	// Graceful shutdown listener
-	shutdown := make(chan os.Signal, 1)
-	signal.Notify(shutdown, os.Interrupt, syscall.SIGTERM)
-
+	servers := []*http.Server{newServer(net.JoinHostPort(cfg.Server.Host, cfg.Server.Port), dashboard)}
+	if split {
+		servers = append(servers, newServer(net.JoinHostPort(cfg.Server.PublicHost, cfg.Server.PublicPort), visitor))
+	}
+	serverErrors := make(chan error, len(servers))
+	for _, server := range servers {
+		go func(srv *http.Server) {
+			log.Printf("Server listening on %s", srv.Addr)
+			serverErrors <- srv.ListenAndServe()
+		}(server)
+	}
+	signalCtx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
+	defer stop()
 	select {
 	case err := <-serverErrors:
-		log.Fatalf("Error starting server: %v", err)
-	case sig := <-shutdown:
-		log.Printf("Received signal %v. Initiating graceful shutdown...", sig)
-		shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer shutdownCancel()
-
-		if err := srv.Shutdown(shutdownCtx); err != nil {
-			_ = srv.Close()
-			log.Fatalf("Could not stop server gracefully: %v", err)
+		if !errors.Is(err, http.ErrServerClosed) {
+			log.Printf("Server failed: %v", err)
 		}
-		log.Println("Server stopped cleanly.")
+		shutdownServers(servers)
+		os.Exit(1)
+	case <-signalCtx.Done():
+		shutdownServers(servers)
 	}
 }

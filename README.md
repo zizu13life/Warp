@@ -270,6 +270,25 @@ Open `http://localhost:5173` in your browser.
 
 ---
 
+### Deployment image
+
+The image serves the compiled dashboard from `WEB_ROOT`. Run the image with
+the `migrate` argument before first startup and each upgrade. The migration
+command uses the same `DB_*` settings as the server. PostgreSQL and Redis
+connectivity are checked by `/readyz`, while `/healthz` checks the process.
+
+For a deployment with an authenticated reverse proxy, set
+`SERVER_HOST=127.0.0.1`, `PUBLIC_PORT=8081`, `DASHBOARD_URL` to the dashboard's
+HTTPS origin, and `BASE_URL` to the primary short-link HTTPS origin. The proxy
+must run in the same network namespace as Warp and forward authenticated
+management traffic to port 8080. Route visitor hostnames to port 8081. Set
+`LINK_ORIGINS` to a comma-separated list of additional HTTPS origins, and
+provide a stable, random `UNLOCK_SECRET` of at least 32 bytes. The dashboard
+offers copy and QR download for each configured host.
+
+The deployment uses one Warp replica to order local cache fills and
+invalidation. Keep dashboard and short-link responses out of CDN caches.
+
 ### Running Tests & Benchmarks
 
 ```bash

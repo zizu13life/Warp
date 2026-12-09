@@ -1,8 +1,10 @@
+import { useDeployment } from '../lib/deployment';
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Link2, BarChart3, Globe, Settings, Plus, Search, ExternalLink, Activity, ArrowRight } from 'lucide-react';
 
 export default function CommandPalette({ isOpen, onClose }) {
+  const deployment = useDeployment();
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -25,14 +27,14 @@ export default function CommandPalette({ isOpen, onClose }) {
       shortcut: 'A',
       perform: () => { navigate('/analytics'); onClose(); },
     },
-    {
+    ...(deployment?.custom_domains ? [{
       id: 'domains',
       label: 'Go to Custom Domains',
       description: 'Register & verify custom branded domains',
       icon: Globe,
       shortcut: 'D',
       perform: () => { navigate('/domains'); onClose(); },
-    },
+    }] : []),
     {
       id: 'settings',
       label: 'Go to Settings & API Explorer',
