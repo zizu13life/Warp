@@ -13,6 +13,7 @@ type Config struct {
 	Database DBConfig
 	Redis    RedisConfig
 	App      AppConfig
+	OIDC     OIDCConfig
 }
 
 type ServerConfig struct {
@@ -48,6 +49,13 @@ type RedisConfig struct {
 	DB          int
 	CacheTTL    time.Duration
 	NegCacheTTL time.Duration
+}
+
+type OIDCConfig struct {
+	Issuer       string
+	ClientID     string
+	ClientSecret string
+	Group        string
 }
 
 type AppConfig struct {
@@ -94,6 +102,12 @@ func Load() *Config {
 			DB:          getEnvAsInt("REDIS_DB", 0),
 			CacheTTL:    getEnvAsDuration("REDIS_CACHE_TTL", 24*time.Hour),
 			NegCacheTTL: getEnvAsDuration("REDIS_NEG_CACHE_TTL", 60*time.Second),
+		},
+		OIDC: OIDCConfig{
+			Issuer:       getEnv("OIDC_ISSUER", ""),
+			ClientID:     getEnv("OIDC_CLIENT_ID", ""),
+			ClientSecret: getEnv("OIDC_CLIENT_SECRET", ""),
+			Group:        getEnv("OIDC_GROUP", "/warp-team"),
 		},
 		App: AppConfig{
 			APIKeySecret:         getEnv("API_KEY_SECRET", "dev-secret-key"),

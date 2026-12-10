@@ -8,12 +8,15 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
 	"github.com/distributed-url-shortener/internal/config"
+	"github.com/distributed-url-shortener/internal/dashboardauth"
 	"github.com/distributed-url-shortener/internal/handler"
 	"github.com/distributed-url-shortener/internal/middleware"
 	"github.com/distributed-url-shortener/internal/platform/geoip"
@@ -62,8 +65,8 @@ func main() {
 		log.Fatal(err)
 	}
 	if split && (cfg.Server.WebRoot == "" || !validHTTPSOrigin(cfg.Server.DashboardURL) ||
-		cfg.Server.Host != "127.0.0.1" || len(cfg.Server.UnlockSecret) < 32) {
-		log.Fatal("Split mode requires WEB_ROOT, HTTPS DASHBOARD_URL, loopback SERVER_HOST, and a 32-byte UNLOCK_SECRET")
+		cfg.Server.Port == cfg.Server.PublicPort || len(cfg.Server.UnlockSecret) < 32) {
+		log.Fatal("Split mode requires WEB_ROOT, HTTPS DASHBOARD_URL, separate listener ports, and a 32-byte UNLOCK_SECRET")
 	}
 	key := []byte(cfg.Server.UnlockSecret)
 	if len(key) == 0 {
@@ -118,10 +121,21 @@ func main() {
 
 	dashboard := newRouter()
 	visitor := dashboard
+	var auth *dashboardauth.Auth
 	if split {
 		visitor = newRouter()
 		visitor.Use(onlyLinkHosts(origins))
-		dashboard.Use(sameOriginWrites(cfg.Server.DashboardURL))
+		dashboardOrigin, _ := url.Parse(cfg.Server.DashboardURL)
+		dashboard.Use(onlyLinkHosts(map[string]string{strings.ToLower(dashboardOrigin.Host): cfg.Server.DashboardURL}))
+		auth, err = dashboardauth.New(redisClient, dashboardauth.Config{
+			Issuer: cfg.OIDC.Issuer, ClientID: cfg.OIDC.ClientID,
+			ClientSecret: cfg.OIDC.ClientSecret, Group: cfg.OIDC.Group,
+			DashboardURL: cfg.Server.DashboardURL,
+		})
+		if err != nil {
+			log.Fatal(err)
+		}
+		auth.Register(dashboard, sameOriginWrites(cfg.Server.DashboardURL))
 	} else {
 		dashboard.Use(cors.Handler(cors.Options{
 			AllowedOrigins:   []string{"http://localhost:5173", "http://127.0.0.1:5173"},
@@ -153,7 +167,13 @@ func main() {
 
 	managementRL := middleware.NewRateLimiter(redisClient, 60, time.Minute, rateKey("management"))
 	dashboard.Group(func(r chi.Router) {
+		if auth != nil {
+			r.Use(auth.Require(true), sameOriginWrites(cfg.Server.DashboardURL))
+		}
 		r.Use(managementRL.Handler)
+		if auth != nil {
+			r.Get("/api/v1/me", auth.Me)
+		}
 		linkHandler.RegisterRoutes(r)
 		analyticsHandler.RegisterRoutes(r)
 		if !split {
@@ -165,7 +185,7 @@ func main() {
 			w.Header().Set("Cache-Control", "no-store")
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"link_origins": origins, "default_origin": cfg.Server.BaseURL,
-				"custom_domains": !split,
+				"custom_domains": !split, "sign_in": auth != nil,
 			})
 		})
 	})
@@ -185,13 +205,18 @@ func main() {
 			log.Fatal(err)
 		}
 		web.assets(dashboard)
-		dashboard.Get("/", web.index)
-		for _, route := range []string{"/analytics", "/settings"} {
-			dashboard.Get(route, web.index)
-		}
-		if !split {
-			dashboard.Get("/domains", web.index)
-		} else {
+		dashboard.Group(func(r chi.Router) {
+			if auth != nil {
+				r.Use(auth.Require(false))
+			}
+			for _, route := range []string{"/", "/analytics", "/settings"} {
+				r.Get(route, web.index)
+			}
+			if !split {
+				r.Get("/domains", web.index)
+			}
+		})
+		if split {
 			web.assets(visitor)
 		}
 		visitor.Get("/unlock/{code}", web.index)

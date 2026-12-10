@@ -6,6 +6,19 @@ const api = axios.create({
   withCredentials: true,
 });
 
+api.interceptors.response.use(response => response, error => {
+  const requestPath = error.config?.url || '';
+  if (error.response?.status === 401 && requestPath.startsWith('/api/') &&
+      !requestPath.startsWith('/api/v1/links/unlock/')) {
+    const returnTo = window.location.pathname + window.location.search;
+    window.location.assign('/auth/login?return_to=' + encodeURIComponent(returnTo));
+  }
+  return Promise.reject(error);
+});
+
+export const getCurrentUser = () => api.get('/api/v1/me').then(r => r.data);
+export const signOut = () => api.post('/auth/logout');
+
 export const getDeployment = () => api.get('/api/v1/config').then(r => r.data);
 
 // ─── Links ────────────────────────────────────────────────────────────────────
