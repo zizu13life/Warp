@@ -49,7 +49,7 @@ A production-grade, distributed URL redirection engine and link management platf
 ## Tech Stack
 
 ### Backend
-- **Go 1.22+**: High-concurrency compiled backend service.
+- **Go 1.25+**: High-concurrency compiled backend service.
 - **Chi Router (`go-chi/chi/v5`)**: Lightweight, idiomatic HTTP router with middleware chaining.
 - **PostgreSQL 16 with `pgx/v5`**: Connection pool managing transactional data, GIN tag indexes, and JSONB routing rules.
 - **Redis 7 with `go-redis/v9`**: In-memory cache-aside key-value store and visitor hyperloglog sets.
@@ -205,7 +205,7 @@ Distributed URL Shortener/
 ## Getting Started
 
 ### Prerequisites
-- **Go 1.22+**
+- **Go 1.25+**
 - **Node.js 18+** & **npm**
 - **PostgreSQL 15+** & **Redis 7+** (or **Docker Desktop**)
 
@@ -269,6 +269,29 @@ npm run dev
 Open `http://localhost:5173` in your browser.
 
 ---
+
+### Deployment image
+
+The image serves the compiled dashboard from `WEB_ROOT`. Run the image with
+the `migrate` argument before first startup and each upgrade. The migration
+command uses the same `DB_*` settings as the server. PostgreSQL and Redis
+connectivity are checked by `/readyz`, while `/healthz` checks the process.
+
+For split deployment, set `PUBLIC_PORT=8081` and serve the management listener
+on port 8080 behind your HTTPS ingress. Set `DASHBOARD_URL` and `BASE_URL` to
+the dashboard and primary short-link HTTPS origins. Set `LINK_ORIGINS` to
+the other public short-link origins and supply a stable, random
+`UNLOCK_SECRET` of at least 32 bytes.
+
+Configure `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` and
+`OIDC_GROUP` for Warp-managed Keycloak sign-in. Register
+`<DASHBOARD_URL>/auth/callback` with authorization code, PKCE S256 and refresh
+tokens enabled. The ID token must include the full group path in `groups`.
+Use the dashboard hostname for management and route the visitor hostnames
+only to port 8081. Warp stores dashboard sessions in its existing Redis.
+
+The deployment uses one Warp replica to order local cache fills and
+invalidation. Keep dashboard and short-link responses out of CDN caches.
 
 ### Running Tests & Benchmarks
 

@@ -13,6 +13,7 @@ type Config struct {
 	Database DBConfig
 	Redis    RedisConfig
 	App      AppConfig
+	OIDC     OIDCConfig
 }
 
 type ServerConfig struct {
@@ -21,6 +22,12 @@ type ServerConfig struct {
 	BaseURL       string
 	DefaultDomain string
 	Environment   string
+	PublicHost    string
+	PublicPort    string
+	DashboardURL  string
+	LinkOrigins   string
+	WebRoot       string
+	UnlockSecret  string
 }
 
 type DBConfig struct {
@@ -44,6 +51,13 @@ type RedisConfig struct {
 	NegCacheTTL time.Duration
 }
 
+type OIDCConfig struct {
+	Issuer       string
+	ClientID     string
+	ClientSecret string
+	Group        string
+}
+
 type AppConfig struct {
 	APIKeySecret         string
 	RateLimitCreateMin   int
@@ -63,6 +77,12 @@ func Load() *Config {
 			BaseURL:       getEnv("BASE_URL", "http://localhost:8080"),
 			DefaultDomain: getEnv("DEFAULT_DOMAIN", "localhost:8080"),
 			Environment:   getEnv("ENVIRONMENT", "development"),
+			PublicHost:    getEnv("PUBLIC_HOST", "0.0.0.0"),
+			PublicPort:    getEnv("PUBLIC_PORT", ""),
+			DashboardURL:  getEnv("DASHBOARD_URL", ""),
+			LinkOrigins:   getEnv("LINK_ORIGINS", ""),
+			WebRoot:       getEnv("WEB_ROOT", ""),
+			UnlockSecret:  getEnv("UNLOCK_SECRET", ""),
 		},
 		Database: DBConfig{
 			Host:            getEnv("DB_HOST", "localhost"),
@@ -82,6 +102,12 @@ func Load() *Config {
 			DB:          getEnvAsInt("REDIS_DB", 0),
 			CacheTTL:    getEnvAsDuration("REDIS_CACHE_TTL", 24*time.Hour),
 			NegCacheTTL: getEnvAsDuration("REDIS_NEG_CACHE_TTL", 60*time.Second),
+		},
+		OIDC: OIDCConfig{
+			Issuer:       getEnv("OIDC_ISSUER", ""),
+			ClientID:     getEnv("OIDC_CLIENT_ID", ""),
+			ClientSecret: getEnv("OIDC_CLIENT_SECRET", ""),
+			Group:        getEnv("OIDC_GROUP", "/warp-team"),
 		},
 		App: AppConfig{
 			APIKeySecret:         getEnv("API_KEY_SECRET", "dev-secret-key"),

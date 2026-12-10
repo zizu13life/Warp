@@ -14,10 +14,11 @@ import (
 
 type QRHandler struct {
 	shortenerSvc *service.ShortenerService
+	origins      map[string]string
 }
 
-func NewQRHandler(shortenerSvc *service.ShortenerService) *QRHandler {
-	return &QRHandler{shortenerSvc: shortenerSvc}
+func NewQRHandler(shortenerSvc *service.ShortenerService, origins map[string]string) *QRHandler {
+	return &QRHandler{shortenerSvc: shortenerSvc, origins: origins}
 }
 
 func (h *QRHandler) RegisterRoutes(r chi.Router) {
@@ -53,7 +54,16 @@ func (h *QRHandler) GenerateQR(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Generate QR code as PNG bytes
-	png, err := qrcode.Encode(link.ShortURL, qrcode.High, size)
+	shortURL := link.ShortURL
+	if host := r.URL.Query().Get("host"); host != "" {
+		origin, ok := h.origins[host]
+		if !ok {
+			respondJSON(w, http.StatusBadRequest, map[string]string{"error": "Unknown short-link hostname"})
+			return
+		}
+		shortURL = origin + "/" + link.ShortCode
+	}
+	png, err := qrcode.Encode(shortURL, qrcode.High, size)
 	if err != nil {
 		respondJSON(w, http.StatusInternalServerError, map[string]string{"error": fmt.Sprintf("failed to generate QR code: %v", err)})
 		return
@@ -61,7 +71,7 @@ func (h *QRHandler) GenerateQR(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "image/png")
 	w.Header().Set("Content-Disposition", fmt.Sprintf(`inline; filename="qr-%s.png"`, link.ShortCode))
-	w.Header().Set("Cache-Control", "public, max-age=86400") // Cache QR for 24h
+	w.Header().Set("Cache-Control", "private, no-store")
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(png)
 }

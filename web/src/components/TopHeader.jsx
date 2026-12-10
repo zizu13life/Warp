@@ -1,3 +1,6 @@
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { getCurrentUser, signOut } from '../lib/api';
+import { useDeployment } from '../lib/deployment';
 import { useLocation } from 'react-router-dom';
 import { Search, ChevronRight } from 'lucide-react';
 
@@ -10,6 +13,14 @@ const PAGE_NAMES = {
 
 export default function TopHeader({ onOpenPalette }) {
   const location = useLocation();
+  const deployment = useDeployment();
+  const { data: user } = useQuery({
+    queryKey: ['current-user'], queryFn: getCurrentUser, enabled: deployment?.sign_in === true,
+  });
+  const logout = useMutation({
+    mutationFn: signOut,
+    onSuccess: () => window.location.assign('/auth/signed-out'),
+  });
   const currentTitle = PAGE_NAMES[location.pathname] || 'Dashboard';
   const isMac = typeof window !== 'undefined' && /Mac|iPod|iPhone|iPad/.test(navigator.userAgent);
 
@@ -43,8 +54,17 @@ export default function TopHeader({ onOpenPalette }) {
           <span className="kbd ml-1">{isMac ? '⌘K' : 'Ctrl K'}</span>
         </button>
 
+        {user && (
+          <div className="flex items-center gap-2 text-xs">
+            <span>{user.name || user.email || user.subject}</span>
+            <button type="button" className="btn btn-ghost btn-sm"
+              disabled={logout.isPending} onClick={() => logout.mutate()}>Sign out</button>
+            {logout.isError && <span role="alert">Could not sign out.</span>}
+          </div>
+        )}
+
         {/* Environment status indicator */}
-        <div
+        {!deployment?.sign_in && <div
           className="hidden md:flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-md"
           style={{
             background: 'rgba(99, 102, 241, 0.07)',
@@ -54,7 +74,7 @@ export default function TopHeader({ onOpenPalette }) {
         >
           <span className="w-1.5 h-1.5 rounded-full" style={{ background: 'var(--color-primary)' }} />
           <span>Local Engine</span>
-        </div>
+        </div>}
       </div>
     </header>
   );

@@ -30,7 +30,7 @@ func (s *RedirectService) ResolveRedirect(ctx context.Context, domainID *int64, 
 		cached, err := s.cacheRepo.GetLink(ctx, domainID, shortCode)
 		if err != nil {
 			log.Printf("Redis cache read error for [%s]: %v (degrading to PostgreSQL fallback)", shortCode, err)
-		} else if cached != nil {
+		} else if cached != nil && !cached.IsPasswordProtected {
 			if cached.IsNotFound {
 				return nil, domain.ErrLinkNotFound
 			}
@@ -69,16 +69,17 @@ func (s *RedirectService) ResolveRedirect(ctx context.Context, domainID *int64, 
 		}
 	}
 
-	// 2. Cache Miss or Fallback -> Query PostgreSQL
+	// Fill synchronously so an in-flight lookup cannot repopulate stale data
+	// after a management request invalidates the link.
+	if s.cacheRepo != nil {
+		unlock := s.cacheRepo.LockFill(domainID, shortCode)
+		defer unlock()
+	}
 	link, err := s.linkRepo.GetByCode(ctx, domainID, shortCode)
 	if err != nil {
 		if errors.Is(err, domain.ErrLinkNotFound) {
 			if s.cacheRepo != nil {
-				go func() {
-					negCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-					defer cancel()
-					_ = s.cacheRepo.SetNegativeCache(negCtx, domainID, shortCode)
-				}()
+				_ = s.cacheRepo.SetNegativeCache(ctx, domainID, shortCode)
 			}
 			return nil, domain.ErrLinkNotFound
 		}
@@ -91,7 +92,7 @@ func (s *RedirectService) ResolveRedirect(ctx context.Context, domainID *int64, 
 	}
 
 	if link.ExpiresAt != nil && link.ExpiresAt.Before(time.Now().UTC()) {
-		if link.ExpiredURL != nil && *link.ExpiredURL != "" {
+		if !link.IsPasswordProtected && link.ExpiredURL != nil && *link.ExpiredURL != "" {
 			return &domain.Link{
 				ID:          link.ID,
 				DomainID:    link.DomainID,
@@ -103,14 +104,8 @@ func (s *RedirectService) ResolveRedirect(ctx context.Context, domainID *int64, 
 		return nil, domain.ErrLinkExpired
 	}
 
-	// 3. Asynchronously Populate Redis Cache for subsequent requests
-	if s.cacheRepo != nil {
-		linkToCache := *link
-		go func() {
-			setCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-			defer cancel()
-			_ = s.cacheRepo.SetLink(setCtx, domainID, &linkToCache)
-		}()
+	if s.cacheRepo != nil && !link.IsPasswordProtected {
+		_ = s.cacheRepo.SetLink(ctx, domainID, link)
 	}
 
 	return link, nil

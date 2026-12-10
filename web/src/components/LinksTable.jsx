@@ -1,3 +1,4 @@
+import { useDeployment } from '../lib/deployment';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { deleteLink, updateLink, getQRCodeUrl } from '../lib/api';
@@ -6,6 +7,13 @@ import { cn, formatNumber, relativeTime, truncate } from '../lib/utils';
 import { useNavigate } from 'react-router-dom';
 
 function LinkRow({ link, onDelete }) {
+  const deployment = useDeployment();
+  const origins = deployment?.link_origins ?? {};
+  const [selectedHost, setSelectedHost] = useState('');
+  const origin = origins[selectedHost];
+  const shareURL = origin ? `${origin}/${link.short_code}` : link.short_url;
+  const [editing, setEditing] = useState(false);
+  const [destination, setDestination] = useState(link.original_url);
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [copied, setCopied] = useState(false);
@@ -23,9 +31,17 @@ function LinkRow({ link, onDelete }) {
     },
   });
 
+  const editMutation = useMutation({
+    mutationFn: () => updateLink(link.id, { original_url: destination.trim() }),
+    onSuccess: () => {
+      setEditing(false);
+      qc.invalidateQueries({ queryKey: ['links'] });
+    },
+  });
+
   const handleCopy = (e) => {
     e.stopPropagation();
-    navigator.clipboard.writeText(link.short_url);
+    navigator.clipboard.writeText(shareURL);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -40,14 +56,14 @@ function LinkRow({ link, onDelete }) {
             </div>
           )}
           <a
-            href={link.short_url}
+            href={shareURL}
             target="_blank"
             rel="noreferrer"
             className="font-mono text-xs flex items-center gap-1 hover:underline"
             style={{ color: 'var(--color-primary)' }}
             onClick={e => e.stopPropagation()}
           >
-            {link.short_url}
+            {shareURL}
             <ExternalLink style={{ width: 11, height: 11, strokeWidth: 1.75, opacity: 0.6 }} />
           </a>
           <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
@@ -109,6 +125,18 @@ function LinkRow({ link, onDelete }) {
 
       <td>
         <div className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
+          {Object.keys(origins).length > 1 && (
+            <select aria-label={`Share domain for ${link.short_code}`}
+              value={selectedHost || new URL(deployment.default_origin).host}
+              onChange={event => setSelectedHost(event.target.value)}>
+              {Object.keys(origins).sort().map(host => <option key={host}>{host}</option>)}
+            </select>
+          )}
+          <button className="btn btn-ghost btn-sm" onClick={() => {
+            setDestination(link.original_url);
+            editMutation.reset();
+            setEditing(!editing);
+          }}>Edit</button>
           {/* Copy */}
           <button
             className="btn btn-ghost btn-sm"
@@ -125,7 +153,8 @@ function LinkRow({ link, onDelete }) {
 
           {/* QR Code */}
           <a
-            href={getQRCodeUrl(link.id)}
+            href={getQRCodeUrl(link.id, 256, selectedHost)}
+            download={`qr-${link.short_code}.png`}
             target="_blank"
             rel="noreferrer"
             className="btn btn-ghost btn-sm"
@@ -171,6 +200,17 @@ function LinkRow({ link, onDelete }) {
             <Trash2 style={{ width: 13, height: 13, strokeWidth: 1.75 }} />
           </button>
         </div>
+        {editing && (
+          <form className="flex flex-wrap items-center gap-1" onSubmit={event => {
+            event.preventDefault();
+            editMutation.mutate();
+          }}>
+            <input aria-label="New destination URL" type="url" required
+              value={destination} onChange={event => setDestination(event.target.value)} />
+            <button className="btn btn-ghost btn-sm" disabled={editMutation.isPending}>Save</button>
+            {editMutation.isError && <span role="alert">{editMutation.error.response?.data?.error || 'Could not update link.'}</span>}
+          </form>
+        )}
       </td>
     </tr>
   );

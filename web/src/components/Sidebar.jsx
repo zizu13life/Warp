@@ -1,3 +1,4 @@
+import { useDeployment } from '../lib/deployment';
 import { Link2, BarChart3, Globe, Settings, ExternalLink } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import { cn } from '../lib/utils';
@@ -11,6 +12,7 @@ const navItems = [
 ];
 
 export default function Sidebar() {
+  const deployment = useDeployment();
   return (
     <aside className="sidebar">
       {/* Brand Header */}
@@ -25,7 +27,7 @@ export default function Sidebar() {
 
       {/* Nav Items with Keyboard Hint Tags */}
       <nav className="flex-1 p-2 space-y-0.5">
-        {navItems.map(({ to, label, icon: Icon, shortcut }) => (
+        {navItems.filter(item => item.to !== '/domains' || deployment?.custom_domains).map(({ to, label, icon: Icon, shortcut }) => (
           <NavLink
             key={to}
             to={to}

@@ -4,7 +4,6 @@ import (
 	"encoding/csv"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -17,10 +16,11 @@ import (
 
 type LinkHandler struct {
 	shortener *service.ShortenerService
+	unlock    UnlockSessions
 }
 
-func NewLinkHandler(shortener *service.ShortenerService) *LinkHandler {
-	return &LinkHandler{shortener: shortener}
+func NewLinkHandler(shortener *service.ShortenerService, unlock UnlockSessions) *LinkHandler {
+	return &LinkHandler{shortener: shortener, unlock: unlock}
 }
 
 func (h *LinkHandler) RegisterRoutes(r chi.Router) {
@@ -32,7 +32,6 @@ func (h *LinkHandler) RegisterRoutes(r chi.Router) {
 		r.Get("/{id}", h.GetLink)
 		r.Patch("/{id}", h.UpdateLink)
 		r.Delete("/{id}", h.DeleteLink)
-		r.Post("/unlock/{code}", h.UnlockLink)
 	})
 }
 
@@ -137,6 +136,7 @@ func (h *LinkHandler) ExportLinksCSV(w http.ResponseWriter, r *http.Request) {
 // UnlockLink verifies password for a protected link and sets 24h unlock cookie.
 func (h *LinkHandler) UnlockLink(w http.ResponseWriter, r *http.Request) {
 	code := chi.URLParam(r, "code")
+	r.Body = http.MaxBytesReader(w, r.Body, 4096)
 	var req domain.UnlockLinkRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		respondJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid request format"})
@@ -158,7 +158,7 @@ func (h *LinkHandler) UnlockLink(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if !link.IsPasswordProtected || link.PasswordHash == nil {
-		respondJSON(w, http.StatusOK, map[string]string{"destination_url": link.OriginalURL})
+		respondJSON(w, http.StatusNotFound, map[string]string{"error": "Protected link not found"})
 		return
 	}
 
@@ -167,18 +167,8 @@ func (h *LinkHandler) UnlockLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	http.SetCookie(w, &http.Cookie{
-		Name:     fmt.Sprintf("warp_unlock_%d", link.ID),
-		Value:    "unlocked",
-		Path:     "/",
-		MaxAge:   86400,
-		HttpOnly: true,
-		SameSite: http.SameSiteLaxMode,
-	})
-
-	respondJSON(w, http.StatusOK, map[string]string{
-		"destination_url": link.OriginalURL,
-	})
+	http.SetCookie(w, h.unlock.cookie(link, time.Now()))
+	respondJSON(w, http.StatusOK, map[string]string{"short_path": "/" + code})
 }
 
 // ListLinks returns paginated links with tag and search filtering.
