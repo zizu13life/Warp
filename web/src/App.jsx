@@ -36,15 +36,15 @@ function MainLayout() {
   }, []);
 
   return (
-    <div style={{ display: 'flex', minHeight: '100dvh', backgroundColor: 'var(--color-background)' }}>
+    <div className="dashboard-layout">
       <Sidebar />
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
         <TopHeader onOpenPalette={() => setIsPaletteOpen(true)} />
         <main
+          className="dashboard-content"
           style={{
             flex: 1,
             overflowY: 'auto',
-            padding: '24px 32px',
             width: '100%',
             minWidth: 0,
           }}

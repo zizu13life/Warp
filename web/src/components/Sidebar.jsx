@@ -2,7 +2,7 @@ import { useDeployment } from '../lib/deployment';
 import { Link2, BarChart3, Globe, Settings, ExternalLink } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import { cn } from '../lib/utils';
-import WarpLogo from './WarpLogo';
+import FfastlinkLogo from './FfastlinkLogo';
 
 const navItems = [
   { to: '/', label: 'Links', icon: Link2, shortcut: 'L' },
@@ -21,7 +21,7 @@ export default function Sidebar() {
         style={{ borderColor: 'var(--color-border)', height: '52px' }}
       >
         <NavLink to="/" className="flex items-center gap-2.5 transition-transform hover:scale-[1.02]">
-          <WarpLogo size={28} showBadge={true} />
+          <FfastlinkLogo size={28} />
         </NavLink>
       </div>
 

@@ -22,7 +22,7 @@ import (
 	"golang.org/x/oauth2"
 )
 
-const fixtureOrigin = "https://warp.example.test"
+const fixtureOrigin = "https://ffastlink.example.test"
 
 type authFixture struct {
 	app     *Auth
@@ -62,7 +62,7 @@ func setupAuth(t *testing.T) *authFixture {
 	})
 	mux.HandleFunc(name+"/token", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		if id, secret, ok := r.BasicAuth(); !ok || id != "warp" || secret != "fixture-secret" {
+		if id, secret, ok := r.BasicAuth(); !ok || id != "ffastlink" || secret != "fixture-secret" {
 			http.Error(w, `{"error":"invalid_client"}`, http.StatusUnauthorized)
 			return
 		}
@@ -71,7 +71,7 @@ func setupAuth(t *testing.T) *authFixture {
 		f.mu.Unlock()
 		refresh := r.FormValue("grant_type") == "refresh_token"
 		code := r.FormValue("code")
-		groups := []string{"/warp-team"}
+		groups := []string{"/ffastlink-team"}
 		rotation := 0
 		if refresh {
 			nonce = ""
@@ -94,7 +94,7 @@ func setupAuth(t *testing.T) *authFixture {
 			nonce = "wrong"
 		}
 		claims, _ := json.Marshal(map[string]any{
-			"sub": "team-user", "iss": f.issuer, "aud": "warp", "nonce": nonce, "groups": groups,
+			"sub": "team-user", "iss": f.issuer, "aud": "ffastlink", "nonce": nonce, "groups": groups,
 			"exp": time.Now().Add(10 * time.Minute).Unix(), "iat": time.Now().Unix(), "name": "Team User",
 		})
 		unsigned := base64url.EncodeToString([]byte(`{"alg":"RS256","kid":"fixture"}`)) + "." + base64url.EncodeToString(claims)
@@ -114,7 +114,7 @@ func setupAuth(t *testing.T) *authFixture {
 	f.issuer = server.URL + name
 	client := redis.NewClient(&redis.Options{Addr: f.redis.Addr()})
 	t.Cleanup(func() { _ = client.Close() })
-	f.app, err = New(client, Config{Issuer: f.issuer, ClientID: "warp", ClientSecret: "fixture-secret", Group: "/warp-team", DashboardURL: fixtureOrigin})
+	f.app, err = New(client, Config{Issuer: f.issuer, ClientID: "ffastlink", ClientSecret: "fixture-secret", Group: "/ffastlink-team", DashboardURL: fixtureOrigin})
 	if err != nil {
 		t.Fatal(err)
 	}

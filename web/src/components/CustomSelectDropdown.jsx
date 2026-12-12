@@ -48,7 +48,7 @@ export default function CustomSelectDropdown({
           border: '1px solid',
           borderColor: isOpen ? 'var(--color-primary)' : 'var(--color-border)',
           color: selectedOption ? 'var(--color-foreground)' : 'var(--color-foreground-muted)',
-          boxShadow: isOpen ? '0 0 0 3px rgba(99, 102, 241, 0.18)' : 'inset 0 1px 0 rgba(255, 255, 255, 0.04)',
+          boxShadow: isOpen ? '0 0 0 3px rgba(45, 212, 191, 0.18)' : 'inset 0 1px 0 rgba(255, 255, 255, 0.04)',
         }}
       >
         <div className="flex items-center gap-2 min-w-0 pr-2">

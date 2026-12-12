@@ -74,7 +74,7 @@ function LinkRow({ link, onDelete }) {
               <span
                 title="Password Protected"
                 className="flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded"
-                style={{ background: 'rgba(99,102,241,0.1)', color: 'var(--color-primary)', border: '1px solid rgba(99,102,241,0.2)' }}
+                style={{ background: 'rgba(45,212,191,0.1)', color: 'var(--color-primary)', border: '1px solid rgba(45,212,191,0.2)' }}
               >
                 <Lock style={{ width: 9, height: 9, strokeWidth: 2 }} />
                 <span>Protected</span>

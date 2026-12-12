@@ -86,7 +86,7 @@ export default function BulkCreateModal({ isOpen, onClose }) {
           <div className="flex items-center gap-2">
             <div
               className="w-8 h-8 rounded-lg flex items-center justify-center"
-              style={{ background: 'rgba(99, 102, 241, 0.12)', color: 'var(--color-primary)' }}
+              style={{ background: 'rgba(45, 212, 191, 0.12)', color: 'var(--color-primary)' }}
             >
               <Layers style={{ width: 16, height: 16, strokeWidth: 1.75 }} />
             </div>

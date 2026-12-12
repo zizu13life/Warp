@@ -29,7 +29,7 @@ export default function TopHeader({ onOpenPalette }) {
       {/* Breadcrumb Path */}
       <div className="flex items-center gap-2 text-xs">
         <span className="font-medium" style={{ color: 'var(--color-foreground-muted)' }}>
-          Warp
+          FFASTLINK
         </span>
         <ChevronRight style={{ width: 12, height: 12, strokeWidth: 2, color: 'var(--color-foreground-faint)' }} />
         <span className="font-semibold" style={{ color: 'var(--color-foreground)' }}>
@@ -67,8 +67,8 @@ export default function TopHeader({ onOpenPalette }) {
         {!deployment?.sign_in && <div
           className="hidden md:flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-md"
           style={{
-            background: 'rgba(99, 102, 241, 0.07)',
-            border: '1px solid rgba(99, 102, 241, 0.16)',
+            background: 'rgba(45, 212, 191, 0.07)',
+            border: '1px solid rgba(45, 212, 191, 0.16)',
             color: 'var(--color-foreground-muted)',
           }}
         >

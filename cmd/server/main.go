@@ -126,6 +126,13 @@ func main() {
 		visitor = newRouter()
 		visitor.Use(onlyLinkHosts(origins))
 		dashboardOrigin, _ := url.Parse(cfg.Server.DashboardURL)
+		if cfg.Server.DashboardAliasURL != "" {
+			alias, err := dashboardAlias(cfg.Server.DashboardURL, cfg.Server.DashboardAliasURL, origins)
+			if err != nil {
+				log.Fatal(err)
+			}
+			dashboard.Use(alias)
+		}
 		dashboard.Use(onlyLinkHosts(map[string]string{strings.ToLower(dashboardOrigin.Host): cfg.Server.DashboardURL}))
 		auth, err = dashboardauth.New(redisClient, dashboardauth.Config{
 			Issuer: cfg.OIDC.Issuer, ClientID: cfg.OIDC.ClientID,

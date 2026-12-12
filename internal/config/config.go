@@ -17,17 +17,18 @@ type Config struct {
 }
 
 type ServerConfig struct {
-	Port          string
-	Host          string
-	BaseURL       string
-	DefaultDomain string
-	Environment   string
-	PublicHost    string
-	PublicPort    string
-	DashboardURL  string
-	LinkOrigins   string
-	WebRoot       string
-	UnlockSecret  string
+	Port              string
+	Host              string
+	BaseURL           string
+	DefaultDomain     string
+	Environment       string
+	PublicHost        string
+	PublicPort        string
+	DashboardURL      string
+	DashboardAliasURL string
+	LinkOrigins       string
+	WebRoot           string
+	UnlockSecret      string
 }
 
 type DBConfig struct {
@@ -37,6 +38,8 @@ type DBConfig struct {
 	Password        string
 	Name            string
 	SSLMode         string
+	SSLRootCert     string
+	DialAddress     string
 	MaxOpenConns    int
 	MaxIdleConns    int
 	ConnMaxLifetime time.Duration
@@ -72,17 +75,18 @@ func Load() *Config {
 
 	return &Config{
 		Server: ServerConfig{
-			Port:          getEnv("SERVER_PORT", "8080"),
-			Host:          getEnv("SERVER_HOST", "0.0.0.0"),
-			BaseURL:       getEnv("BASE_URL", "http://localhost:8080"),
-			DefaultDomain: getEnv("DEFAULT_DOMAIN", "localhost:8080"),
-			Environment:   getEnv("ENVIRONMENT", "development"),
-			PublicHost:    getEnv("PUBLIC_HOST", "0.0.0.0"),
-			PublicPort:    getEnv("PUBLIC_PORT", ""),
-			DashboardURL:  getEnv("DASHBOARD_URL", ""),
-			LinkOrigins:   getEnv("LINK_ORIGINS", ""),
-			WebRoot:       getEnv("WEB_ROOT", ""),
-			UnlockSecret:  getEnv("UNLOCK_SECRET", ""),
+			Port:              getEnv("SERVER_PORT", "8080"),
+			Host:              getEnv("SERVER_HOST", "0.0.0.0"),
+			BaseURL:           getEnv("BASE_URL", "http://localhost:8080"),
+			DefaultDomain:     getEnv("DEFAULT_DOMAIN", "localhost:8080"),
+			Environment:       getEnv("ENVIRONMENT", "development"),
+			PublicHost:        getEnv("PUBLIC_HOST", "0.0.0.0"),
+			PublicPort:        getEnv("PUBLIC_PORT", ""),
+			DashboardURL:      getEnv("DASHBOARD_URL", ""),
+			DashboardAliasURL: getEnv("DASHBOARD_ALIAS_URL", ""),
+			LinkOrigins:       getEnv("LINK_ORIGINS", ""),
+			WebRoot:           getEnv("WEB_ROOT", ""),
+			UnlockSecret:      getEnv("UNLOCK_SECRET", ""),
 		},
 		Database: DBConfig{
 			Host:            getEnv("DB_HOST", "localhost"),
@@ -91,6 +95,8 @@ func Load() *Config {
 			Password:        getEnv("DB_PASSWORD", "postgres"),
 			Name:            getEnv("DB_NAME", "urlshortener"),
 			SSLMode:         getEnv("DB_SSLMODE", "disable"),
+			SSLRootCert:     getEnv("DB_SSLROOTCERT", ""),
+			DialAddress:     getEnv("DB_DIAL_ADDRESS", ""),
 			MaxOpenConns:    getEnvAsInt("DB_MAX_OPEN_CONNS", 25),
 			MaxIdleConns:    getEnvAsInt("DB_MAX_IDLE_CONNS", 10),
 			ConnMaxLifetime: getEnvAsDuration("DB_CONN_MAX_LIFETIME", 5*time.Minute),
@@ -107,7 +113,7 @@ func Load() *Config {
 			Issuer:       getEnv("OIDC_ISSUER", ""),
 			ClientID:     getEnv("OIDC_CLIENT_ID", ""),
 			ClientSecret: getEnv("OIDC_CLIENT_SECRET", ""),
-			Group:        getEnv("OIDC_GROUP", "/warp-team"),
+			Group:        getEnv("OIDC_GROUP", "/ffastlink-team"),
 		},
 		App: AppConfig{
 			APIKeySecret:         getEnv("API_KEY_SECRET", "dev-secret-key"),
