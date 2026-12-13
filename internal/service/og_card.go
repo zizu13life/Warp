@@ -12,8 +12,8 @@ import (
 // RenderOGCard generates an HTML response with OpenGraph meta tags for social crawlers.
 // Crawlers receive this HTML instantly — humans get the standard 302 redirect.
 func RenderOGCard(w http.ResponseWriter, link *domain.Link, shortURL string) {
-	title := "Warp — Short Link"
-	description := fmt.Sprintf("Visit %s via Warp, the high-performance URL shortener.", link.OriginalURL)
+	title := "FFASTLINK — Short Link"
+	description := fmt.Sprintf("Visit %s via FFASTLINK, the high-performance URL shortener.", link.OriginalURL)
 	image := ""
 
 	if link.OGTitle != nil && *link.OGTitle != "" {

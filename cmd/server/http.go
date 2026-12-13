@@ -55,6 +55,34 @@ func onlyLinkHosts(origins map[string]string) func(http.Handler) http.Handler {
 	}
 }
 
+func dashboardAlias(primary, alias string, linkOrigins map[string]string) (func(http.Handler) http.Handler, error) {
+	if !validHTTPSOrigin(alias) {
+		return nil, fmt.Errorf("DASHBOARD_ALIAS_URL must be an HTTPS origin")
+	}
+	aliasURL, _ := url.Parse(alias)
+	primaryURL, _ := url.Parse(primary)
+	aliasHost := strings.ToLower(aliasURL.Host)
+	if strings.EqualFold(aliasURL.Host, primaryURL.Host) || linkOrigins[aliasHost] != "" {
+		return nil, fmt.Errorf("DASHBOARD_ALIAS_URL must use a separate dashboard hostname")
+	}
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if !strings.EqualFold(r.Host, aliasHost) {
+				next.ServeHTTP(w, r)
+				return
+			}
+			w.Header().Set("Cache-Control", "no-store")
+			if r.Method != http.MethodGet && r.Method != http.MethodHead {
+				w.Header().Set("Allow", "GET, HEAD")
+				http.Error(w, "Use the primary dashboard for writes", http.StatusMethodNotAllowed)
+				return
+			}
+			w.Header().Set("Location", primary+r.URL.RequestURI())
+			w.WriteHeader(http.StatusPermanentRedirect)
+		})
+	}, nil
+}
+
 func sameOriginWrites(origin string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -123,7 +151,7 @@ func shutdownServers(servers []*http.Server) {
 }
 
 // rateKey uses the immediate peer. The public edge can add per-client limits
-// without asking Warp to trust Internet-supplied forwarding headers.
+// without asking FFASTLINK to trust Internet-supplied forwarding headers.
 func rateKey(scope string) func(*http.Request) string {
 	return func(r *http.Request) string {
 		host, _, err := net.SplitHostPort(r.RemoteAddr)

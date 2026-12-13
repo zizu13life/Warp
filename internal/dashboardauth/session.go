@@ -20,7 +20,7 @@ const (
 	refreshLease     = 12 * time.Second
 )
 
-var errNoSession = errors.New("no Warp session")
+var errNoSession = errors.New("no FFASTLINK session")
 
 type session struct {
 	credentials
@@ -36,8 +36,8 @@ func newSession(creds credentials, absolute, now time.Time) session {
 	return session{credentials: creds, AbsoluteMillis: absolute.UnixMilli(), RefreshMillis: nextRefresh.UnixMilli()}
 }
 
-func sessionKey(id string) string { return "warp:auth:session:" + id }
-func lockKey(id string) string    { return "warp:auth:refresh:" + id }
+func sessionKey(id string) string { return "ffastlink:auth:session:" + id }
+func lockKey(id string) string    { return "ffastlink:auth:refresh:" + id }
 
 // Touching a session updates only its Redis TTL, so it cannot race with a
 // refresh's credential update or recreate a logged-out session.

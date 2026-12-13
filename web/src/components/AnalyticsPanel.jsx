@@ -7,7 +7,7 @@ import {
 import { formatNumber } from '../lib/utils';
 import { Users, MousePointerClick, Globe, Monitor, TrendingUp, Target, Sparkles } from 'lucide-react';
 
-const COLORS = ['#6366f1', '#8b5cf6', '#ec4899', '#f59e0b', '#10b981', '#3b82f6', '#ef4444', '#14b8a6'];
+const COLORS = ['#0f766e', '#8b5cf6', '#ec4899', '#f59e0b', '#10b981', '#3b82f6', '#ef4444', '#14b8a6'];
 
 const CustomTooltip = ({ active, payload, label }) => {
   if (!active || !payload?.length) return null;
@@ -32,7 +32,7 @@ const CustomTooltip = ({ active, payload, label }) => {
   );
 };
 
-function StatPill({ icon: Icon, label, value, color = '#6366f1' }) {
+function StatPill({ icon: Icon, label, value, color = '#0f766e' }) {
   return (
     <div className="stat-card flex items-center gap-3.5">
       <div
@@ -91,7 +91,7 @@ function BarChartSkeleton() {
             className="w-full rounded-t-sm"
             style={{
               height: `${h}%`,
-              background: i === 3 || i === 7 ? 'rgba(99, 102, 241, 0.4)' : 'rgba(255, 255, 255, 0.08)',
+              background: i === 3 || i === 7 ? 'rgba(45, 212, 191, 0.4)' : 'rgba(255, 255, 255, 0.08)',
             }}
           />
         </div>
@@ -107,7 +107,7 @@ function DonutSkeleton() {
         <circle cx="18" cy="18" r="14" fill="none" stroke="rgba(255, 255, 255, 0.06)" strokeWidth="4" />
         <circle
           cx="18" cy="18" r="14" fill="none"
-          stroke="rgba(99, 102, 241, 0.35)" strokeWidth="4"
+          stroke="rgba(45, 212, 191, 0.35)" strokeWidth="4"
           strokeDasharray="60 100" strokeLinecap="round"
         />
       </svg>
@@ -121,12 +121,12 @@ function TimeseriesSkeleton() {
       <svg className="w-full h-full" preserveAspectRatio="none" viewBox="0 0 100 40">
         <path
           d="M0 35 Q 20 20, 40 28 T 70 12 T 100 18 L 100 40 L 0 40 Z"
-          fill="rgba(99, 102, 241, 0.12)"
+          fill="rgba(45, 212, 191, 0.12)"
         />
         <path
           d="M0 35 Q 20 20, 40 28 T 70 12 T 100 18"
           fill="none"
-          stroke="rgba(99, 102, 241, 0.45)"
+          stroke="rgba(45, 212, 191, 0.45)"
           strokeWidth="2"
         />
       </svg>
@@ -146,7 +146,7 @@ export default function AnalyticsPanel({ linkId, period = 7 }) {
       <div
         className="rounded-2xl p-10 flex flex-col items-center justify-center text-center card max-w-4xl w-full"
         style={{
-          background: 'radial-gradient(ellipse at top, rgba(99, 102, 241, 0.04) 0%, var(--color-surface) 70%)',
+          background: 'radial-gradient(ellipse at top, rgba(45, 212, 191, 0.04) 0%, var(--color-surface) 70%)',
           minHeight: '440px',
         }}
       >
@@ -214,7 +214,7 @@ export default function AnalyticsPanel({ linkId, period = 7 }) {
     <div className="space-y-6 animate-fadeIn">
       {/* Stat Pills */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <StatPill icon={MousePointerClick} label="Total Clicks" value={data.total_clicks} color="#6366f1" />
+        <StatPill icon={MousePointerClick} label="Total Clicks" value={data.total_clicks} color="#0f766e" />
         <StatPill icon={Users} label="Unique Visitors" value={data.unique_visitors} color="#8b5cf6" />
         <StatPill icon={Globe} label="Countries" value={(data.countries || []).length} color="#10b981" />
         <StatPill icon={Monitor} label="Browsers" value={(data.browsers || []).length} color="#f59e0b" />
@@ -229,8 +229,8 @@ export default function AnalyticsPanel({ linkId, period = 7 }) {
           <AreaChart data={data.timeseries || []}>
             <defs>
               <linearGradient id="clicksGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%"  stopColor="#6366f1" stopOpacity={0.35} />
-                <stop offset="95%" stopColor="#6366f1" stopOpacity={0} />
+                <stop offset="5%"  stopColor="#0f766e" stopOpacity={0.35} />
+                <stop offset="95%" stopColor="#0f766e" stopOpacity={0} />
               </linearGradient>
               <linearGradient id="uniqueGrad" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="5%"  stopColor="#8b5cf6" stopOpacity={0.25} />
@@ -242,7 +242,7 @@ export default function AnalyticsPanel({ linkId, period = 7 }) {
             <YAxis tick={{ fill: 'var(--color-foreground-muted)', fontSize: 11 }} axisLine={false} tickLine={false} />
             <Tooltip content={<CustomTooltip />} />
             <Legend wrapperStyle={{ fontSize: '11px', color: 'var(--color-foreground-muted)' }} />
-            <Area type="monotone" dataKey="clicks" name="Clicks" stroke="#6366f1" fill="url(#clicksGrad)" strokeWidth={2} dot={false} />
+            <Area type="monotone" dataKey="clicks" name="Clicks" stroke="#0f766e" fill="url(#clicksGrad)" strokeWidth={2} dot={false} />
             <Area type="monotone" dataKey="unique" name="Unique" stroke="#8b5cf6" fill="url(#uniqueGrad)" strokeWidth={2} dot={false} strokeDasharray="4 2" />
           </AreaChart>
         </ResponsiveContainer>

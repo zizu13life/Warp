@@ -19,8 +19,8 @@ import (
 )
 
 const (
-	sessionCookie = "__Host-warp-session"
-	loginCookie   = "__Host-warp-login"
+	sessionCookie = "__Host-ffastlink-session"
+	loginCookie   = "__Host-ffastlink-login"
 	loginLifetime = 5 * time.Minute
 )
 
@@ -56,7 +56,7 @@ func (a *Auth) Register(r chi.Router, originCheck func(http.Handler) http.Handle
 	r.With(originCheck).Post("/auth/logout", a.logout)
 	r.Get("/auth/signed-out", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		_, _ = w.Write([]byte(`<!doctype html><html lang="en"><title>Signed out of Warp</title><p>Signed out of Warp.</p><a href="/auth/login">Sign in</a></html>`))
+		_, _ = w.Write([]byte(`<!doctype html><html lang="en"><title>Signed out of FFASTLINK</title><p>Signed out of FFASTLINK.</p><a href="/auth/login">Sign in</a></html>`))
 	})
 }
 
@@ -112,7 +112,7 @@ func (a *Auth) login(w http.ResponseWriter, r *http.Request) {
 		ReturnPath: safeReturn(r.URL.Query().Get("return_to")),
 	}
 	raw, err := json.Marshal(pending)
-	if err != nil || a.redis.Set(ctx, "warp:auth:login:"+state, raw, loginLifetime).Err() != nil {
+	if err != nil || a.redis.Set(ctx, "ffastlink:auth:login:"+state, raw, loginLifetime).Err() != nil {
 		http.Error(w, "Sign-in temporarily unavailable", http.StatusServiceUnavailable)
 		return
 	}
@@ -128,7 +128,7 @@ func (a *Auth) callback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := a.provider.requestContext(r.Context())
-	raw, err := a.redis.GetDel(ctx, "warp:auth:login:"+state).Bytes()
+	raw, err := a.redis.GetDel(ctx, "ffastlink:auth:login:"+state).Bytes()
 	if err != nil && !errors.Is(err, redis.Nil) {
 		http.Error(w, "Sign-in temporarily unavailable", http.StatusServiceUnavailable)
 		return
@@ -157,7 +157,7 @@ func (a *Auth) callback(w http.ResponseWriter, r *http.Request) {
 	}
 	creds, err := a.provider.identity(ctx, verifier, token, pending.Nonce)
 	if errors.Is(err, errForbidden) {
-		http.Error(w, "Warp team membership is required", http.StatusForbidden)
+		http.Error(w, "FFASTLINK team membership is required", http.StatusForbidden)
 		return
 	}
 	if err != nil {

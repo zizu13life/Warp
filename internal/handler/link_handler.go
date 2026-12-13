@@ -97,7 +97,7 @@ func (h *LinkHandler) ExportLinksCSV(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "text/csv")
-	w.Header().Set("Content-Disposition", "attachment; filename=\"warp-links-export.csv\"")
+	w.Header().Set("Content-Disposition", "attachment; filename=\"ffastlink-links-export.csv\"")
 
 	writer := csv.NewWriter(w)
 	defer writer.Flush()

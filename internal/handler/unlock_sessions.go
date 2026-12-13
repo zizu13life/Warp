@@ -30,7 +30,7 @@ func (s UnlockSessions) cookie(link *domain.Link, now time.Time) *http.Cookie {
 	expires := now.Add(unlockLifetime)
 	stamp := strconv.FormatInt(expires.Unix(), 10)
 	return &http.Cookie{
-		Name:  fmt.Sprintf("warp_unlock_%d", link.ID),
+		Name:  fmt.Sprintf("ffastlink_unlock_%d", link.ID),
 		Value: stamp + "." + s.signature(link, stamp),
 		Path:  "/", Expires: expires, MaxAge: int(unlockLifetime.Seconds()),
 		HttpOnly: true, Secure: s.Secure, SameSite: http.SameSiteLaxMode,
@@ -38,7 +38,7 @@ func (s UnlockSessions) cookie(link *domain.Link, now time.Time) *http.Cookie {
 }
 
 func (s UnlockSessions) valid(r *http.Request, link *domain.Link, now time.Time) bool {
-	cookie, err := r.Cookie(fmt.Sprintf("warp_unlock_%d", link.ID))
+	cookie, err := r.Cookie(fmt.Sprintf("ffastlink_unlock_%d", link.ID))
 	if err != nil || link.PasswordHash == nil {
 		return false
 	}

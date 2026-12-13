@@ -41,12 +41,15 @@ func Apply(ctx context.Context, pool *pgxpool.Pool) error {
 	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(485010671)"); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, "CREATE TABLE IF NOT EXISTS warp_schema_migrations (name text PRIMARY KEY)"); err != nil {
+	if _, err := tx.Exec(ctx, "ALTER TABLE IF EXISTS warp_schema_migrations RENAME TO ffastlink_schema_migrations"); err != nil {
+		return fmt.Errorf("rename migration ledger: %w", err)
+	}
+	if _, err := tx.Exec(ctx, "CREATE TABLE IF NOT EXISTS ffastlink_schema_migrations (name text PRIMARY KEY)"); err != nil {
 		return err
 	}
 	for _, file := range files {
 		var applied bool
-		if err := tx.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM warp_schema_migrations WHERE name = $1)", file.Name()).Scan(&applied); err != nil {
+		if err := tx.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM ffastlink_schema_migrations WHERE name = $1)", file.Name()).Scan(&applied); err != nil {
 			return err
 		}
 		if applied {
@@ -59,7 +62,7 @@ func Apply(ctx context.Context, pool *pgxpool.Pool) error {
 		if _, err := tx.Exec(ctx, string(body)); err != nil {
 			return fmt.Errorf("apply %s: %w", file.Name(), err)
 		}
-		if _, err := tx.Exec(ctx, "INSERT INTO warp_schema_migrations (name) VALUES ($1)", file.Name()); err != nil {
+		if _, err := tx.Exec(ctx, "INSERT INTO ffastlink_schema_migrations (name) VALUES ($1)", file.Name()); err != nil {
 			return err
 		}
 	}

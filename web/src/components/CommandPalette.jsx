@@ -210,7 +210,7 @@ export default function CommandPalette({ isOpen, onClose }) {
             <span className="ml-1">Select</span>
             <span className="kbd">↵</span>
           </div>
-          <span>Warp Command Engine</span>
+          <span>FFASTLINK Command Engine</span>
         </div>
       </div>
     </div>

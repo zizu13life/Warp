@@ -5,8 +5,8 @@ export default function SocialPreviewCard({ title, description, image, url }) {
   const [platform, setPlatform] = useState('twitter');
 
   const displayTitle = title || 'Your Page Title';
-  const displayDesc = description || 'A concise description of the webpage content being shared via Warp short link.';
-  const displayUrl = url ? url.replace(/^https?:\/\//, '').split('/')[0] : 'warp.link';
+  const displayDesc = description || 'A concise description of the webpage content being shared via FFASTLINK short link.';
+  const displayUrl = url ? url.replace(/^https?:\/\//, '').split('/')[0] : 'go.ffast.one';
 
   return (
     <div className="space-y-2.5">
@@ -60,7 +60,7 @@ export default function SocialPreviewCard({ title, description, image, url }) {
           ) : (
             <div
               className="w-full h-24 flex items-center justify-center text-xs font-mono"
-              style={{ background: 'linear-gradient(135deg, rgba(99,102,241,0.12) 0%, rgba(139,92,246,0.06) 100%)', color: 'var(--color-foreground-muted)' }}
+              style={{ background: 'linear-gradient(135deg, rgba(45,212,191,0.12) 0%, rgba(139,92,246,0.06) 100%)', color: 'var(--color-foreground-muted)' }}
             >
               No preview image specified
             </div>

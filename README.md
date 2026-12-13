@@ -1,4 +1,4 @@
-# Warp — Distributed URL Shortener
+# FFASTLINK — Distributed URL Shortener
 
 A production-grade, distributed URL redirection engine and link management platform engineered for ultra-low latency ($<5\text{ms}$) edge performance. Features distributed snowflake & Base62 collision-free unique ID generation, Redis cache-aside read-path acceleration with negative caching against 404 penetration, an asynchronous non-blocking worker pool for click telemetry with GeoIP and User-Agent resolution, sub-millisecond geo-targeting and device-based smart dynamic routing, OpenGraph social metadata customization with automated bot crawler interception (Twitter/X, Slack, Discord, Facebook, LinkedIn), password-protected links with bcrypt verification and 24-hour HttpOnly session unlock cookies, custom expired fallback destinations, UTM campaign attribution with query parameter forwarding, atomic bulk link creation (up to 100 links per PostgreSQL transaction), GIN-indexed multi-tag filtering, streaming CSV data exports, custom domain DNS TXT challenge verification with host-header routing, server-side PNG QR code generation, sliding-window in-memory rate limiting, and a Linear/Raycast-inspired dark-themed React dashboard with a global `⌘K` command palette, interactive API explorer, and skeleton chart telemetry.
 
@@ -18,7 +18,7 @@ A production-grade, distributed URL redirection engine and link management platf
 
 ### Advanced Features
 
-- **Password-Protected Links & Interstitial Challenge**: Secure private links with bcrypt-hashed passcodes. Unauthenticated visitors are automatically routed to a dedicated, dark-themed `/unlock/:code` challenge page with password reveal toggles and 24-hour HttpOnly unlock session cookies (`warp_unlock_<id>`).
+- **Password-Protected Links & Interstitial Challenge**: Secure private links with bcrypt-hashed passcodes. Unauthenticated visitors are automatically routed to a dedicated, dark-themed `/unlock/:code` challenge page with password reveal toggles and 24-hour HttpOnly unlock session cookies (`ffastlink_unlock_<id>`).
 - **Custom Expired Fallback URLs**: Define custom expiration timestamps (`expires_at`). Expired links gracefully redirect to a designated fallback landing page (e.g. `https://yoursite.com/offer-ended`) with HTTP 302 instead of returning generic 404/410 errors.
 - **Geo-Targeting & Device Smart Dynamic Routing**: Configure conditional routing rules directly on individual links. Evaluated in $<0.1\text{ms}$ on the Redis hot-path redirect:
   - **Country Matching**: Automatically inspects `CF-IPCountry`, `CloudFront-Viewer-Country`, and `X-Country-Code` headers to route visitors to regional landing pages (e.g., US visitors $\to$ `/us`, PH visitors $\to$ `/ph`).
@@ -151,7 +151,7 @@ The backend exposes a clean RESTful API with structured JSON responses:
 | `PATCH` | `/api/v1/links/{id}` | Update destination URL, title, password, status, or targeting rules. |
 | `DELETE` | `/api/v1/links/{id}` | Delete a link and invalidate all Redis cache keys. |
 | `POST` | `/api/v1/links/unlock/{code}` | Verify passcode for a password-protected link and receive an unlock cookie. |
-| `GET` | `/api/v1/links/export` | Stream all links as a downloadable CSV (`warp-links-export.csv`). |
+| `GET` | `/api/v1/links/export` | Stream all links as a downloadable CSV (`ffastlink-links-export.csv`). |
 | `GET` | `/api/v1/links/{id}/qr` | Generate a high-resolution PNG QR code (`?size=256`). |
 
 ### 📊 Analytics & Domains
@@ -215,48 +215,48 @@ Distributed URL Shortener/
 
 1. **Clone the repository**:
    ```bash
-   git clone https://github.com/Giancyril/Warp.git
+   git clone --branch codex/warp-argo https://github.com/zizu13life/Warp.git
    cd Warp
    ```
 
 2. **Start the full stack**:
    ```bash
-   docker compose up --build
+   docker compose up -d --build --wait
    ```
 
-3. **Access the application**:
-   - **Frontend Dashboard**: `http://localhost:5173`
-   - **Backend API & Redirection Engine**: `http://localhost:8080`
-   - **Health Check**: `http://localhost:8080/healthz`
+3. Open [the dashboard](http://localhost:18080). The same listener handles the API and redirects. Check dependency health at `http://localhost:18080/readyz`.
+
+Compose builds the dashboard and backend from this checkout, starts local PostgreSQL and Redis, and runs database migrations before starting FFASTLINK. It uses local development mode with sign-in disabled and binds the published ports to loopback. Set `FFASTLINK_PORT` to change the dashboard port. Use `docker compose down` to stop the stack and keep its data volumes.
 
 ---
 
 ### Option 2: Local Development Setup
 
-#### 1. Configure Environment Variables
-Create a `.env` file in the root directory:
+#### 1. Start dependencies and configure FFASTLINK
+
+Run `docker compose up -d --wait postgres redis` from the repository root. Create a `.env` file with matching settings:
 ```env
-PORT=8080
+SERVER_HOST=127.0.0.1
+SERVER_PORT=8080
 BASE_URL=http://localhost:8080
-DATABASE_URL=postgres://warp:secret@localhost:5432/warp_db?sslmode=disable
-REDIS_URL=redis://localhost:6379/0
-RATE_LIMIT_RPS=20
-RATE_LIMIT_BURST=40
-NODE_ID=1
+DB_HOST=localhost
+DB_PORT=5432
+DB_USER=postgres
+DB_PASSWORD=postgres
+DB_NAME=urlshortener
+REDIS_HOST=localhost
+REDIS_PORT=6379
 ```
 
 #### 2. Run Database Migrations
-Execute the SQL migration files against your PostgreSQL database:
+Run FFASTLINK's migration command against the local database:
 ```bash
-# Using standard psql or your migration tool:
-for file in migrations/*.up.sql; do
-    psql "$DATABASE_URL" -f "$file"
-done
+go run ./cmd/server migrate
 ```
 
 #### 3. Start Backend Server
 ```bash
-go run cmd/server/main.go
+go run ./cmd/server
 ```
 
 #### 4. Start Frontend Development Server
@@ -284,13 +284,13 @@ the other public short-link origins and supply a stable, random
 `UNLOCK_SECRET` of at least 32 bytes.
 
 Configure `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` and
-`OIDC_GROUP` for Warp-managed Keycloak sign-in. Register
+`OIDC_GROUP` for FFASTLINK-managed Keycloak sign-in. Register
 `<DASHBOARD_URL>/auth/callback` with authorization code, PKCE S256 and refresh
 tokens enabled. The ID token must include the full group path in `groups`.
 Use the dashboard hostname for management and route the visitor hostnames
-only to port 8081. Warp stores dashboard sessions in its existing Redis.
+only to port 8081. FFASTLINK stores dashboard sessions in its existing Redis.
 
-The deployment uses one Warp replica to order local cache fills and
+The deployment uses one FFASTLINK replica to order local cache fills and
 invalidation. Keep dashboard and short-link responses out of CDN caches.
 
 ### Running Tests & Benchmarks
@@ -324,3 +324,19 @@ go test -bench=BenchmarkRedirectService -benchmem ./internal/service/...
 
 ## License
 Distributed under the MIT License. See `LICENSE` for more information.
+
+### Home development database
+
+Use the saved KFTray MCP forward `ffastlink-dev-postgres` to the development service on `127.0.0.1:15432`. Run the Go backend on the workstation. Start just Redis with `docker compose up -d redis` if you are not running the standalone stack. In the ignored `.env`, use the development application username and password, `DB_NAME=ffastlink`, `DB_HOST=ffastlink-dev-db-rw.ffastlink-dev.svc`, `DB_PORT=5432`, `DB_DIAL_ADDRESS=127.0.0.1:15432`, `DB_SSLMODE=verify-full`, and `DB_SSLROOTCERT` pointing to the development database CA certificate. Run `go run ./cmd/server migrate` before starting the backend. Keep credentials and CA files outside Git.
+
+### Keycloak browser tests
+
+Run the suite against a dedicated `ffastlink-e2e` realm on the private home Keycloak host. Configure confidential client `ffastlink-e2e` with PKCE S256, short-lived ID tokens (55 seconds), the exact callback `https://workspace.ffast.one/auth/callback` and a Group Membership mapper that includes full paths in ID tokens. Create synthetic `member` and `nonmember` users and assign only `member` to `/ffastlink-team`. Within that realm, use service-account client `ffastlink-e2e-fixtures` with `manage-users` to exercise and restore group membership.
+
+Keep an env file outside the checkout with `FFASTLINK_E2E_DIR`, `KEYCLOAK_LAN_IP`, `OIDC_ISSUER`, `OIDC_CLIENT_SECRET`, `UNLOCK_SECRET`, `E2E_MEMBER_PASSWORD`, `E2E_NONMEMBER_PASSWORD`, `E2E_FIXTURE_SECRET`, `E2E_MEMBER_ID`, and `E2E_TEAM_ID`. The directory contains `ca.crt` and a test-only `workspace.crt` / `workspace.key` pair signed by the home CA for both workspace and both short-link domains. The proxy resolves those domains only on the Compose network.
+
+```bash
+docker compose --env-file /private/ffastlink-test.env -f e2e/compose.yaml up -d --build proxy
+docker compose --env-file /private/ffastlink-test.env -f e2e/compose.yaml run --rm --build browser
+docker compose --env-file /private/ffastlink-test.env -f e2e/compose.yaml down
+```
