@@ -1,7 +1,8 @@
+import { useDeployment } from '../lib/deployment';
 import { Link2, BarChart3, Globe, Settings, ExternalLink } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import { cn } from '../lib/utils';
-import WarpLogo from './WarpLogo';
+import FfastlinkLogo from './FfastlinkLogo';
 
 const navItems = [
   { to: '/', label: 'Links', icon: Link2, shortcut: 'L' },
@@ -11,6 +12,7 @@ const navItems = [
 ];
 
 export default function Sidebar() {
+  const deployment = useDeployment();
   return (
     <aside className="sidebar">
       {/* Brand Header */}
@@ -19,13 +21,13 @@ export default function Sidebar() {
         style={{ borderColor: 'var(--color-border)', height: '52px' }}
       >
         <NavLink to="/" className="flex items-center gap-2.5 transition-transform hover:scale-[1.02]">
-          <WarpLogo size={28} showBadge={true} />
+          <FfastlinkLogo size={28} />
         </NavLink>
       </div>
 
       {/* Nav Items with Keyboard Hint Tags */}
       <nav className="flex-1 p-2 space-y-0.5">
-        {navItems.map(({ to, label, icon: Icon, shortcut }) => (
+        {navItems.filter(item => item.to !== '/domains' || deployment?.custom_domains).map(({ to, label, icon: Icon, shortcut }) => (
           <NavLink
             key={to}
             to={to}

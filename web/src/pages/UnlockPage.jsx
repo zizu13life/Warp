@@ -20,7 +20,7 @@ export default function UnlockPage() {
       const data = await unlockLink(code, password);
       setSuccess(true);
       setTimeout(() => {
-        window.location.href = data.destination_url;
+        window.location.assign(data.short_path + window.location.search);
       }, 900);
     } catch (err) {
       setError(err.response?.data?.error || 'Incorrect password. Please try again.');
@@ -48,7 +48,7 @@ export default function UnlockPage() {
             width: '600px',
             height: '400px',
             borderRadius: '50%',
-            background: 'radial-gradient(ellipse at center, rgba(99,102,241,0.12) 0%, transparent 70%)',
+            background: 'radial-gradient(ellipse at center, rgba(45,212,191,0.12) 0%, transparent 70%)',
             filter: 'blur(40px)',
           }}
         />
@@ -69,8 +69,8 @@ export default function UnlockPage() {
             style={{
               background: success
                 ? 'rgba(16,185,129,0.12)'
-                : 'rgba(99,102,241,0.12)',
-              border: `1px solid ${success ? 'rgba(16,185,129,0.25)' : 'rgba(99,102,241,0.25)'}`,
+                : 'rgba(45,212,191,0.12)',
+              border: `1px solid ${success ? 'rgba(16,185,129,0.25)' : 'rgba(45,212,191,0.25)'}`,
               transition: 'all 0.4s ease',
             }}
           >
@@ -176,7 +176,7 @@ export default function UnlockPage() {
 
         <p className="mt-6 text-center text-xs" style={{ color: 'var(--color-foreground-faint)' }}>
           Powered by{' '}
-          <span className="font-semibold" style={{ color: 'var(--color-primary)' }}>Warp</span>
+          <span className="font-semibold" style={{ color: 'var(--color-primary)' }}>FFASTLINK</span>
         </p>
       </div>
     </div>

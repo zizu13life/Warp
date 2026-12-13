@@ -1,3 +1,4 @@
+import { useDeployment } from './lib/deployment';
 import { useState, useEffect } from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -20,6 +21,7 @@ const qc = new QueryClient({
 });
 
 function MainLayout() {
+  const deployment = useDeployment();
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
 
   useEffect(() => {
@@ -34,15 +36,15 @@ function MainLayout() {
   }, []);
 
   return (
-    <div style={{ display: 'flex', minHeight: '100dvh', backgroundColor: 'var(--color-background)' }}>
+    <div className="dashboard-layout">
       <Sidebar />
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
         <TopHeader onOpenPalette={() => setIsPaletteOpen(true)} />
         <main
+          className="dashboard-content"
           style={{
             flex: 1,
             overflowY: 'auto',
-            padding: '24px 32px',
             width: '100%',
             minWidth: 0,
           }}
@@ -50,7 +52,7 @@ function MainLayout() {
           <Routes>
             <Route path="/"          element={<LinksPage />} />
             <Route path="/analytics" element={<AnalyticsPage />} />
-            <Route path="/domains"   element={<DomainsPage />} />
+            {deployment?.custom_domains && <Route path="/domains" element={<DomainsPage />} />}
             <Route path="/settings"  element={<SettingsPage />} />
           </Routes>
         </main>

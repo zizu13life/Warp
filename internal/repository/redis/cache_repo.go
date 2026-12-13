@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash/fnv"
+	"sync"
 	"time"
 
 	"github.com/distributed-url-shortener/internal/domain"
@@ -12,25 +14,26 @@ import (
 )
 
 type CachedLink struct {
-	ID                  int64                 `json:"id"`
-	DomainID            *int64                `json:"domain_id,omitempty"`
-	ShortCode           string                `json:"short_code"`
-	OriginalURL         string                `json:"original_url"`
-	IsActive            bool                  `json:"is_active"`
-	IsPasswordProtected bool                  `json:"is_password_protected,omitempty"`
-	ExpiredURL          *string               `json:"expired_url,omitempty"`
+	ID                  int64                  `json:"id"`
+	DomainID            *int64                 `json:"domain_id,omitempty"`
+	ShortCode           string                 `json:"short_code"`
+	OriginalURL         string                 `json:"original_url"`
+	IsActive            bool                   `json:"is_active"`
+	IsPasswordProtected bool                   `json:"is_password_protected,omitempty"`
+	ExpiredURL          *string                `json:"expired_url,omitempty"`
 	TargetingRules      []domain.TargetingRule `json:"targeting_rules,omitempty"`
-	OGTitle             *string               `json:"og_title,omitempty"`
-	OGDescription       *string               `json:"og_description,omitempty"`
-	OGImage             *string               `json:"og_image,omitempty"`
-	ExpiresAt           *time.Time            `json:"expires_at,omitempty"`
-	IsNotFound          bool                  `json:"is_not_found,omitempty"` // Negative cache indicator
+	OGTitle             *string                `json:"og_title,omitempty"`
+	OGDescription       *string                `json:"og_description,omitempty"`
+	OGImage             *string                `json:"og_image,omitempty"`
+	ExpiresAt           *time.Time             `json:"expires_at,omitempty"`
+	IsNotFound          bool                   `json:"is_not_found,omitempty"` // Negative cache indicator
 }
 
 type CacheRepository struct {
 	client      *redis.Client
 	defaultTTL  time.Duration
 	negCacheTTL time.Duration
+	fills       [256]sync.Mutex
 }
 
 func NewCacheRepository(client *redis.Client, defaultTTL, negCacheTTL time.Duration) *CacheRepository {
@@ -134,12 +137,23 @@ func (r *CacheRepository) SetNegativeCache(ctx context.Context, domainID *int64,
 	return r.client.Set(ctx, key, string(data), r.negCacheTTL).Err()
 }
 
+// LockFill orders cache fills with invalidation inside the application replica.
+func (r *CacheRepository) LockFill(domainID *int64, code string) func() {
+	hash := fnv.New32a()
+	_, _ = hash.Write([]byte(r.buildKey(domainID, code)))
+	lock := &r.fills[hash.Sum32()%uint32(len(r.fills))]
+	lock.Lock()
+	return lock.Unlock
+}
+
 // InvalidateLink purges the link's cache entry when updated or deleted.
 func (r *CacheRepository) InvalidateLink(ctx context.Context, domainID *int64, shortCode string) error {
 	if r.client == nil {
 		return nil
 	}
 
+	unlock := r.LockFill(domainID, shortCode)
+	defer unlock()
 	key := r.buildKey(domainID, shortCode)
 	return r.client.Del(ctx, key).Err()
 }

@@ -74,7 +74,7 @@ export default function CreateLinkForm({ domains = [] }) {
       {/* Background glow accent */}
       <div
         className="absolute -top-24 -right-24 w-72 h-72 rounded-full pointer-events-none"
-        style={{ background: 'radial-gradient(circle, rgba(99, 102, 241, 0.1) 0%, transparent 70%)' }}
+        style={{ background: 'radial-gradient(circle, rgba(45, 212, 191, 0.1) 0%, transparent 70%)' }}
       />
 
       <div className="relative">
@@ -338,7 +338,7 @@ export default function CreateLinkForm({ domains = [] }) {
                       </label>
                       <input
                         className="input text-xs"
-                        placeholder="e.g. Introducing Warp 2.0"
+                        placeholder="e.g. Introducing FFASTLINK 2.0"
                         value={ogTitle}
                         onChange={e => setOgTitle(e.target.value)}
                       />
@@ -402,8 +402,8 @@ export default function CreateLinkForm({ domains = [] }) {
               className="rounded-xl p-3.5 animate-fadeIn"
               style={{
                 background: 'var(--color-primary-subtle)',
-                border: '1px solid rgba(99, 102, 241, 0.25)',
-                boxShadow: '0 4px 16px -2px rgba(99, 102, 241, 0.12)',
+                border: '1px solid rgba(45, 212, 191, 0.25)',
+                boxShadow: '0 4px 16px -2px rgba(45, 212, 191, 0.12)',
               }}
             >
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">

@@ -1,3 +1,4 @@
+import { useDeployment } from '../lib/deployment';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { listLinks, listDomains, getExportCSVUrl } from '../lib/api';
@@ -7,7 +8,7 @@ import BulkCreateModal from '../components/BulkCreateModal';
 import { formatNumber } from '../lib/utils';
 import { Link2, CheckCircle2, MousePointerClick, Globe, Download, Layers, Search, Tag, X } from 'lucide-react';
 
-function StatCard({ icon: Icon, label, value, sub, color = '#6366f1', isEmpty, isLoading }) {
+function StatCard({ icon: Icon, label, value, sub, color = '#0f766e', isEmpty, isLoading }) {
   if (isLoading) {
     return <div className="stat-card h-[76px] skeleton-shimmer" />;
   }
@@ -44,6 +45,7 @@ function StatCard({ icon: Icon, label, value, sub, color = '#6366f1', isEmpty, i
 }
 
 export default function LinksPage() {
+  const deployment = useDeployment();
   const [tagFilter, setTagFilter] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [isBulkOpen, setIsBulkOpen] = useState(false);
@@ -57,6 +59,7 @@ export default function LinksPage() {
   const { data: domainsData } = useQuery({
     queryKey: ['domains'],
     queryFn: listDomains,
+    enabled: deployment?.custom_domains === true,
     staleTime: 60_000,
   });
 
@@ -93,7 +96,7 @@ export default function LinksPage() {
           </button>
           <a
             href={getExportCSVUrl(tagFilter, searchQuery)}
-            download="warp-links-export.csv"
+            download="ffastlink-links-export.csv"
             className="btn btn-ghost btn-sm flex items-center gap-1.5"
             style={{ border: '1px solid var(--color-border)' }}
           >
@@ -105,7 +108,7 @@ export default function LinksPage() {
 
       {/* Stats with Loading Shimmer */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 stagger animate-fadeIn">
-        <StatCard icon={Link2}              label="Total Links"     value={links.length}              color="#6366f1" isEmpty={allEmpty} isLoading={isLoading} />
+        <StatCard icon={Link2}              label="Total Links"     value={links.length}              color="#0f766e" isEmpty={allEmpty} isLoading={isLoading} />
         <StatCard icon={CheckCircle2}       label="Active"          value={activeLinks}                color="#10b981" isEmpty={allEmpty} isLoading={isLoading} sub={!allEmpty && links.length > 0 ? `${links.length - activeLinks} paused` : undefined} />
         <StatCard icon={MousePointerClick}  label="Total Clicks"    value={formatNumber(totalClicks)} color="#8b5cf6" isEmpty={allEmpty} isLoading={isLoading} />
         <StatCard icon={Globe}              label="Custom Domains"  value={verifiedDoms}              color="#f59e0b" isEmpty={allEmpty} isLoading={isLoading} sub={!allEmpty ? 'verified' : undefined} />
@@ -117,7 +120,7 @@ export default function LinksPage() {
           className="rounded-xl px-4 py-2.5 flex items-center gap-2.5 text-xs animate-fadeIn"
           style={{
             background: 'var(--color-primary-subtle)',
-            border: '1px solid rgba(99, 102, 241, 0.18)',
+            border: '1px solid rgba(45, 212, 191, 0.18)',
             color: 'var(--color-foreground-muted)',
           }}
         >

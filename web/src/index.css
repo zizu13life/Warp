@@ -6,27 +6,27 @@
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
   /* ── Brand Palette ─────────────────────────────── */
-  --color-brand-50:  #f0f4ff;
-  --color-brand-100: #e0e9ff;
-  --color-brand-200: #c7d7fe;
-  --color-brand-300: #a5b8fc;
-  --color-brand-400: #8190f8;
-  --color-brand-500: #6366f1;
-  --color-brand-600: #4f46e5;
-  --color-brand-700: #4338ca;
-  --color-brand-800: #3730a3;
-  --color-brand-900: #312e81;
+  --color-brand-50:  #f0fdfa;
+  --color-brand-100: #ccfbf1;
+  --color-brand-200: #bfefe7;
+  --color-brand-300: #99f6e4;
+  --color-brand-400: #2dd4bf;
+  --color-brand-500: #0f766e;
+  --color-brand-600: #115e59;
+  --color-brand-700: #134e4a;
+  --color-brand-800: #134e4a;
+  --color-brand-900: #0f3d3a;
 
   /* ── Elevation & Depth Hierarchy ─────────────────── */
   /* Level 0: Deep Canvas Background */
-  --color-background:       #08090d;
+  --color-background:       #101415;
   /* Level 1: Primary Surface (Sidebar, Base Cards) */
-  --color-surface:          #0e1017;
+  --color-surface:          #171d1e;
   /* Level 2: Raised Surface (Inputs, Table Rows, Child Cards) */
-  --color-surface-raised:   #151722;
+  --color-surface-raised:   #1d2627;
   /* Level 3: Overlay / Active (Command Palette, Modals, Tooltips, Kbd) */
-  --color-surface-overlay:  #1d202e;
-  --color-surface-hover:    #242738;
+  --color-surface-overlay:  #253032;
+  --color-surface-hover:    #303d3e;
 
   /* Borders & Dividers */
   --color-border-subtle: rgba(255, 255, 255, 0.04);
@@ -35,15 +35,15 @@
 
   /* Typography */
   --color-foreground:       #f4f4f7;
-  --color-foreground-muted: #8e90a2;
-  --color-foreground-faint: #4e5062;
+  --color-foreground-muted: #aab5b5;
+  --color-foreground-faint: #909a9a;
 
   /* Brand Accents */
-  --color-primary:            #6366f1;
-  --color-primary-hover:      #4f46e5;
+  --color-primary:            #0f766e;
+  --color-primary-hover:      #115e59;
   --color-primary-foreground: #ffffff;
-  --color-primary-muted:      rgba(99, 102, 241, 0.12);
-  --color-primary-subtle:     rgba(99, 102, 241, 0.06);
+  --color-primary-muted:      rgba(45, 212, 191, 0.12);
+  --color-primary-subtle:     rgba(45, 212, 191, 0.06);
 
   /* Feedback Colors */
   --color-success:  #10b981;
@@ -83,7 +83,7 @@ body {
 ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.22); }
 
 /* ── Selection ──────────────────────────────────────────────────────────────── */
-::selection { background: rgba(99, 102, 241, 0.35); color: #ffffff; }
+::selection { background: rgba(45, 212, 191, 0.35); color: #ffffff; }
 
 /* ── Typography Refinement ──────────────────────────────────────────────────── */
 h1, h2, h3, h4 {
@@ -148,7 +148,7 @@ h1, h2, h3, h4 {
 .input:focus {
   background: var(--color-surface);
   border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.18), inset 0 1px 2px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.18), inset 0 1px 2px rgba(0, 0, 0, 0.2);
 }
 .input::placeholder { color: var(--color-foreground-faint); }
 
@@ -236,7 +236,7 @@ h1, h2, h3, h4 {
 .badge-success { background: rgba(16, 185, 129, 0.12); color: var(--color-success); border: 1px solid rgba(16, 185, 129, 0.22); }
 .badge-warning { background: rgba(245, 158, 11, 0.12); color: var(--color-warning); border: 1px solid rgba(245, 158, 11, 0.22); }
 .badge-danger  { background: rgba(239, 68, 68, 0.12);  color: var(--color-danger);  border: 1px solid rgba(239, 68, 68, 0.22);  }
-.badge-info    { background: rgba(99, 102, 241, 0.12);  color: var(--color-primary); border: 1px solid rgba(99, 102, 241, 0.22); }
+.badge-info    { background: rgba(45, 212, 191, 0.12);  color: var(--color-primary); border: 1px solid rgba(45, 212, 191, 0.22); }
 .badge-muted   { background: var(--color-surface-raised); color: var(--color-foreground-muted); border: 1px solid var(--color-border); }
 
 /* Raycast-style Keyboard Badges */
@@ -261,9 +261,7 @@ h1, h2, h3, h4 {
 .top-header {
   height: 48px;
   border-bottom: 1px solid var(--color-border);
-  background: rgba(14, 16, 23, 0.85);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: var(--color-surface);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -281,6 +279,19 @@ h1, h2, h3, h4 {
   border-right: 1px solid var(--color-border);
   display: flex;
   flex-direction: column;
+}
+
+.dashboard-layout { display: flex; min-height: 100dvh; }
+.dashboard-content { padding: 24px 32px; }
+
+@media (max-width: 640px) {
+  .dashboard-layout { flex-direction: column; }
+  .sidebar { width: 100%; min-height: auto; border-right: 0; border-bottom: 1px solid var(--color-border); }
+  .sidebar nav { display: flex; gap: 4px; overflow-x: auto; }
+  .sidebar nav a { flex: none; }
+  .top-header { min-width: 0; padding: 0 12px; }
+  .dashboard-content { padding: 16px 12px; }
+  .table-wrapper { overflow-x: auto; }
 }
 
 /* Tables */

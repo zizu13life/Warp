@@ -2,7 +2,7 @@ package handler
 
 import (
 	"errors"
-	"fmt"
+	"net"
 	"net/http"
 	"net/url"
 	"time"
@@ -17,12 +17,16 @@ import (
 type RedirectHandler struct {
 	redirectSvc     *service.RedirectService
 	analyticsWorker *service.AnalyticsWorker
+	unlock          UnlockSessions
+	baseURL         string
 }
 
-func NewRedirectHandler(redirectSvc *service.RedirectService, analyticsWorker *service.AnalyticsWorker) *RedirectHandler {
+func NewRedirectHandler(redirectSvc *service.RedirectService, analyticsWorker *service.AnalyticsWorker, unlock UnlockSessions, baseURL string) *RedirectHandler {
 	return &RedirectHandler{
 		redirectSvc:     redirectSvc,
 		analyticsWorker: analyticsWorker,
+		unlock:          unlock,
+		baseURL:         baseURL,
 	}
 }
 
@@ -53,6 +57,7 @@ func forwardQueryParams(targetURL string, reqQuery url.Values) string {
 
 // Redirect handles the public fast redirect path (Cache-First + Async Analytics + Social Crawler Interception + UTM Forwarding).
 func (h *RedirectHandler) Redirect(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
 	code := chi.URLParam(r, "code")
 	if code == "" || code == "favicon.ico" || code == "robots.txt" {
 		http.NotFound(w, r)
@@ -77,21 +82,15 @@ func (h *RedirectHandler) Redirect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Intercept Social Crawlers (Twitter, Slack, Facebook, Discord, etc.)
-	if middleware.IsSocialCrawler(r) {
-		fullShortURL := fmt.Sprintf("http://%s/%s", r.Host, code)
-		service.RenderOGCard(w, link, fullShortURL)
+	if link.IsPasswordProtected && !h.unlock.valid(r, link, time.Now()) {
+		challenge := url.URL{Path: "/unlock/" + code, RawQuery: r.URL.RawQuery}
+		http.Redirect(w, r, challenge.String(), http.StatusFound)
 		return
 	}
 
-	// If link is password protected, check for 24h unlock cookie
-	if link.IsPasswordProtected {
-		cookieName := fmt.Sprintf("warp_unlock_%d", link.ID)
-		cookie, err := r.Cookie(cookieName)
-		if err != nil || cookie.Value != "unlocked" {
-			http.Redirect(w, r, fmt.Sprintf("/unlock/%s", code), http.StatusFound)
-			return
-		}
+	if middleware.IsSocialCrawler(r) && !link.IsPasswordProtected {
+		service.RenderOGCard(w, link, h.baseURL+"/"+code)
+		return
 	}
 
 	// Evaluate geo/device targeting rules — O(n) where n is small rule count
@@ -105,11 +104,9 @@ func (h *RedirectHandler) Redirect(w http.ResponseWriter, r *http.Request) {
 
 	// Non-blocking async click dispatch: 0ms overhead on redirect response!
 	if h.analyticsWorker != nil {
-		ip := r.RemoteAddr
-		if realIP := r.Header.Get("X-Forwarded-For"); realIP != "" {
-			ip = realIP
-		} else if realIP = r.Header.Get("X-Real-IP"); realIP != "" {
-			ip = realIP
+		ip, _, err := net.SplitHostPort(r.RemoteAddr)
+		if err != nil {
+			ip = r.RemoteAddr
 		}
 
 		q := r.URL.Query()
@@ -127,8 +124,6 @@ func (h *RedirectHandler) Redirect(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
-	// Set Cache-Control and issue fast HTTP 302 Found redirect
-	w.Header().Set("Cache-Control", "private, max-age=90")
 	w.Header().Set("X-Request-Id", chimid.GetReqID(r.Context()))
 	http.Redirect(w, r, finalURL, http.StatusFound)
 }

@@ -164,6 +164,9 @@ func (s *ShortenerService) CreateLink(ctx context.Context, req *domain.CreateLin
 	}
 
 	link.ShortURL = fmt.Sprintf("%s/%s", s.baseURL, link.ShortCode)
+	if s.cacheRepo != nil {
+		_ = s.cacheRepo.InvalidateLink(ctx, link.DomainID, link.ShortCode)
+	}
 	return link, nil
 }
 
@@ -224,6 +227,9 @@ func (s *ShortenerService) BulkCreateLinks(ctx context.Context, requests []domai
 
 	for _, l := range linksToCreate {
 		l.ShortURL = fmt.Sprintf("%s/%s", s.baseURL, l.ShortCode)
+		if s.cacheRepo != nil {
+			_ = s.cacheRepo.InvalidateLink(ctx, l.DomainID, l.ShortCode)
+		}
 	}
 
 	return linksToCreate, nil
